@@ -1,5 +1,7 @@
 # obk-tasmota-mqtt
 
+[![Test](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml)
+
 SDK TypeScript untuk mengontrol OpenBeken dan Tasmota lewat MQTT, di Node.js (18+) atau browser.
 
 ## Instalasi
