@@ -1,7 +1,16 @@
 {
   "name": "obk-tasmota-mqtt",
   "version": "0.2.0",
-  "description": "SDK MQTT TypeScript untuk OpenBeken & Tasmota (Node.js dan browser)",
+  "description": "TypeScript SDK untuk mengontrol OpenBeken & Tasmota via MQTT (Node.js 18+ & browser).",
+  "keywords": [
+    "mqtt",
+    "tasmota",
+    "openbeken",
+    "typescript",
+    "iot",
+    "nodejs",
+    "browser"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
