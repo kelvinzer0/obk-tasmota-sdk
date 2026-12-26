@@ -28,6 +28,7 @@
   "scripts": {
     "build": "tsc",
     "prepare": "tsc",
+    "docs": "python3 scripts/gen-docs.py",
     "test": "tsc && node --test test/*.test.mjs"
   },
   "dependencies": {

@@ -19,6 +19,8 @@ Fitur utama:
 - Katalog perintah lengkap dengan pencarian `searchCommands()`
 - Zero-config discovery perangkat di jaringan MQTT
 
+📖 Referensi lengkap semua perintah yang tersedia (Tasmota & OpenBeken, beserta format argumen) ada di [docs.md](docs.md).
+
 ## Instalasi
     npm install
     npm test        # build + tes dengan broker lokal
@@ -84,6 +86,9 @@ Keberadaan perintah di katalog tidak menjamin firmware di perangkatmu memuatnya
 (tergantung build dan driver). Yang divalidasi adalah nama, bukan semua parameter.
 Tasmota berlisensi GPL-3.0; katalog hanya memuat nama perintah (dan format argumen
 OpenBeken). Periksa lisensi keduanya sebelum mendistribusikan secara komersial.
+
+## Dokumentasi
+- [docs.md](docs.md) — daftar lengkap perintah Tasmota & OpenBeken
 
 ## Lisensi
 Proyek ini berlisensi [GPL-3.0](LICENSE).
