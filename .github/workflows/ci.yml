@@ -15,5 +15,5 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm install --prefix sdk
-      - run: npm test --prefix sdk
+      - run: npm install
+      - run: npm test
