@@ -9,7 +9,8 @@
     "typescript",
     "iot",
     "nodejs",
-    "browser"
+    "browser",
+    "smart-home"
   ],
   "type": "module",
   "main": "./dist/index.js",
