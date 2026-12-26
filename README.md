@@ -23,7 +23,13 @@ Fitur utama:
     npm install
     npm test        # build + tes dengan broker lokal
 
-Pakai di proyek lain: `npm install /path/ke/obk-tasmota-mqtt`
+Pakai di proyek lain langsung dari repo GitHub:
+
+    npm install github:kelvinzer0/obk-tasmota-sdk
+
+atau lewat URL git:
+
+    npm install git+https://github.com/kelvinzer0/obk-tasmota-sdk.git
 
 ## Pemakaian
 ```ts
