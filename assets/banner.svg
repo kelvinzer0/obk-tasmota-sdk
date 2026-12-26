@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f2848"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.7">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- background -->
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <ellipse cx="600" cy="150" rx="600" ry="180" fill="url(#glow)"/>
+
+  <!-- subtle grid -->
+  <g opacity="0.08">
+    <line x1="0" y1="50" x2="1200" y2="50" stroke="#38bdf8"/>
+    <line x1="0" y1="100" x2="1200" y2="100" stroke="#38bdf8"/>
+    <line x1="0" y1="150" x2="1200" y2="150" stroke="#38bdf8"/>
+    <line x1="0" y1="200" x2="1200" y2="200" stroke="#38bdf8"/>
+    <line x1="0" y1="250" x2="1200" y2="250" stroke="#38bdf8"/>
+    <line x1="100" y1="0" x2="100" y2="300" stroke="#38bdf8"/>
+    <line x1="200" y1="0" x2="200" y2="300" stroke="#38bdf8"/>
+    <line x1="300" y1="0" x2="300" y2="300" stroke="#38bdf8"/>
+    <line x1="400" y1="0" x2="400" y2="300" stroke="#38bdf8"/>
+    <line x1="500" y1="0" x2="500" y2="300" stroke="#38bdf8"/>
+    <line x1="600" y1="0" x2="600" y2="300" stroke="#38bdf8"/>
+    <line x1="700" y1="0" x2="700" y2="300" stroke="#38bdf8"/>
+    <line x1="800" y1="0" x2="800" y2="300" stroke="#38bdf8"/>
+    <line x1="900" y1="0" x2="900" y2="300" stroke="#38bdf8"/>
+    <line x1="1000" y1="0" x2="1000" y2="300" stroke="#38bdf8"/>
+    <line x1="1100" y1="0" x2="1100" y2="300" stroke="#38bdf8"/>
+  </g>
+
+  <!-- logo mark: MQTT-style terminal with signal waves -->
+  <g transform="translate(40, 90)">
+    <!-- rounded panel -->
+    <rect x="0" y="0" width="120" height="120" rx="18" fill="#0f172a" stroke="url(#accent)" stroke-width="3"/>
+    <!-- bracket symbol (TypeScript-ish) -->
+    <text x="60" y="82" font-family="'Fira Code','Consolas',monospace" font-size="56" font-weight="700" fill="#e2e8f0" text-anchor="middle">{}</text>
+  </g>
+
+  <!-- main title -->
+  <g transform="translate(190, 130)">
+    <text x="0" y="0" font-family="'Inter','Segoe UI',sans-serif" font-size="46" font-weight="800" fill="#f8fafc">obk-tasmota-mqtt</text>
+  </g>
+
+  <!-- subtitle -->
+  <g transform="translate(190, 175)">
+    <text x="0" y="0" font-family="'Inter','Segoe UI',sans-serif" font-size="20" font-weight="500" fill="#94a3b8">TypeScript SDK &middot; OpenBeken &amp; Tasmota via MQTT</text>
+  </g>
+
+  <!-- tagline chips -->
+  <g transform="translate(190, 210)">
+    <rect x="0" y="0" width="86" height="28" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="43" y="19" font-family="'Inter','Segoe UI',sans-serif" font-size="14" font-weight="600" fill="#38bdf8" text-anchor="middle">Node 18+</text>
+
+    <rect x="98" y="0" width="78" height="28" rx="14" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="137" y="19" font-family="'Inter','Segoe UI',sans-serif" font-size="14" font-weight="600" fill="#a78bfa" text-anchor="middle">Browser</text>
+
+    <rect x="186" y="0" width="62" height="28" rx="14" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+    <text x="217" y="19" font-family="'Inter','Segoe UI',sans-serif" font-size="14" font-weight="600" fill="#34d399" text-anchor="middle">MQTT</text>
+
+    <rect x="258" y="0" width="70" height="28" rx="14" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="293" y="19" font-family="'Inter','Segoe UI',sans-serif" font-size="14" font-weight="600" fill="#fbbf24" text-anchor="middle">TS</text>
+  </g>
+
+  <!-- right side: signal / device illustration -->
+  <g transform="translate(930, 70)" stroke="#38bdf8" fill="none" stroke-width="2.5" stroke-linecap="round">
+    <!-- wifi/mqtt waves -->
+    <path d="M30 100 Q 60 60 90 100" opacity="0.35"/>
+    <path d="M20 80 Q 60 30 100 80" opacity="0.55"/>
+    <path d="M10 60 Q 60 0 110 60" opacity="0.75"/>
+    <!-- dot at source -->
+    <circle cx="60" cy="115" r="6" fill="#38bdf8" stroke="none"/>
+    <!-- pulse rings -->
+    <circle cx="60" cy="115" r="16" opacity="0.35"/>
+    <circle cx="60" cy="115" r="28" opacity="0.18"/>
+  </g>
+
+  <!-- bottom accent line -->
+  <rect x="190" y="255" width="780" height="3" rx="1.5" fill="url(#accent)" opacity="0.6"/>
+</svg>

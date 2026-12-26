@@ -1,65 +1,11 @@
 # obk-tasmota-mqtt
 
-[![Test](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml)
+![Banner](https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/banner.svg)
 
-SDK TypeScript untuk mengontrol OpenBeken dan Tasmota lewat MQTT, di Node.js (18+) atau browser.
+[![CI Status](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/language-TypeScript-b1b2e0?logo=typescript&logoColor=white&color=38bdf8)](https://github.com/kelvinzer0/obk-tasmota-sdk/blob/main/src)
+[![MQTT](https://img.shields.io/badge/protocol-MQTT-v5-cf6e4c?logo=mqtt&logoColor=white)](https://www.mosquitto.org/)
+[![Node.js](https://img.shields.io/badge/runtime-Node.js%2018%2B-33a7fc)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/license-GPL-3.0?logo=gnu&logoColor=white&color=459e6c)](https://github.com/kelvinzer0/obk-tasmota-sdk/blob/main/LICENSE)
 
-## Instalasi
-    npm install
-    npm test        # build + tes dengan broker lokal
-
-Pakai di proyek lain: `npm install /path/ke/obk-tasmota-mqtt`
-
-## Pemakaian
-```ts
-const client = await TasmotaClient.connect('mqtt://192.168.1.10:1883', { username, password });
-const d = await client.device('obk_lampu');
-d.on('change', (s) => console.log(s.online, s.power, s.channels));
-
-await d.power(true, 1);          // cmnd/obk_lampu/POWER1 ON
-await d.setChannel(1, 0);        // obk_lampu/1/set 0 (khusus OpenBeken)
-await d.dimmer(60);
-await d.color('#ff8800');
-await d.command('Status', 0);    // perintah konsol apa pun
-```
-
-`request()` menunggu balasan di `stat/<topic>/RESULT`. Jika firmware/perintahmu tidak
-membalas di sana, pakai `command()` dan dengarkan `change`.
-
-## Browser (Mosquitto)
-Browser tidak bisa TCP MQTT, jadi aktifkan WebSocket di `mosquitto.conf`:
-
-    listener 9001
-    protocol websockets
-    allow_anonymous false
-    password_file /etc/mosquitto/passwd
-
-Lalu sambungkan ke `ws://IP_BROKER:9001`. Halaman HTTPS wajib memakai `wss://`.
-
-**Keamanan:** kredensial di kode frontend bisa dibaca siapa saja. Untuk aplikasi publik,
-beri tiap pengguna akun broker dengan ACL terbatas, atau lewatkan perintah melalui backend.
-
-## Catatan
-- Nomor `power()` mengikuti Tasmota (mulai 1). `channels` mengikuti channel OpenBeken.
-- Telemetri `tele/...` di OpenBeken bergantung pada versi dan flag konfigurasi.
-- `discover()` untuk OpenBeken mengandalkan `<topic>/connected`; jika tidak retained,
-  perangkat baru terlihat saat ia mengirim pesan selama jendela pencarian.
-
-## Lapisan cerdas
-```ts
-await d.detect();                       // 'tasmota' | 'openbeken'
-await d.run('Dimmer', 50);              // autocomplete + validasi nama
-await d.light.colorTemp(300);
-await d.energy.read();
-await d.timers.set(1, { time: '18:00', action: 1 });        // Tasmota
-await d.automation.every(60, 'POWER TOGGLE');               // OpenBeken
-await d.system.restart({ confirm: true });
-searchCommands('energy', 'tasmota');    // cari perintah
-```
-Katalog dibuat dari source code. Perbarui dengan:
-`python3 scripts/gen-catalog.py <path Tasmota> <path OpenBK7231T_App>`
-
-Keberadaan perintah di katalog tidak menjamin firmware di perangkatmu memuatnya
-(tergantung build dan driver). Yang divalidasi adalah nama, bukan semua parameter.
-Tasmota berlisensi GPL-3.0; katalog hanya memuat nama perintah (dan format argumen
-OpenBeken). Periksa lisensi keduanya sebelum mendistribusikan secara komersial.
+SDK TypeScript untuk mengontrol **OpenBeken** dan **Tasmota** lewat MQTT — di Node.js (18+) atau browser.
