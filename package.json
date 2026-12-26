@@ -12,6 +12,7 @@
     "browser",
     "smart-home"
   ],
+  "license": "GPL-3.0-only",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
