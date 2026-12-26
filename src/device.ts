@@ -1,5 +1,6 @@
 import { Emitter } from './emitter.js';
 import { findCommand, isRisky, type CommandName, type Firmware } from './commands.js';
+import { validateTasmotaCommand } from './validate.js';
 import { automation, energy, light, system, timers } from './features.js';
 import { assertSegment, buildTopic, parseJson, type Prefix } from './topics.js';
 
@@ -100,6 +101,10 @@ export class Device extends Emitter<DeviceEvents> {
   async run(name: CommandName, payload: string | number = '', opts: { confirm?: boolean } = {}) {
     if (this.firmware && !findCommand(name, this.firmware))
       throw new Error(`Perintah "${name}" tidak ada di katalog ${this.firmware}`);
+    if (this.firmware === 'tasmota') {
+      const err = validateTasmotaCommand(name, payload);
+      if (err) throw new Error(`${name}: ${err}`);
+    }
     if (isRisky(name, String(payload)) && !opts.confirm)
       throw new Error(`Perintah "${name}" berisiko, tambahkan { confirm: true }`);
     await this.command(name, payload);

@@ -19,7 +19,7 @@ Fitur utama:
 - Katalog perintah lengkap dengan pencarian `searchCommands()`
 - Zero-config discovery perangkat di jaringan MQTT
 
-📖 Referensi lengkap semua perintah yang tersedia (Tasmota & OpenBeken, beserta format argumen) ada di [docs.md](docs.md).
+📖 Referensi lengkap semua perintah yang tersedia ada di [docs.md](docs.md) — Tasmota (dengan ringkasan dari dokumentasi resmi + tipe/validasi parameter untuk perintah umum) dan OpenBeken (beserta format argumen).
 
 ## Instalasi
     npm install
