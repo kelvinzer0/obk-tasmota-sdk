@@ -32,6 +32,51 @@ Restart Mosquitto lalu pastikan port 9001 bisa diakses dari perangkat/emulator. 
 Android yang broker-nya di komputer yang sama, gunakan `ws://10.0.2.2:9001`; untuk HP fisik pakai
 IP LAN komputer, mis. `ws://192.168.1.10:9001`.
 
+## Konfigurasi default (opsional, lewat `.env`)
+
+Form koneksi bisa diisi otomatis dari file `.env` di folder app (file ini di-ignore git; contoh di
+`.env.example`):
+
+```dotenv
+EXPO_PUBLIC_MQTT_WS_URL=ws://192.168.1.10:9001
+EXPO_PUBLIC_MQTT_USERNAME=user
+EXPO_PUBLIC_MQTT_PASSWORD=rahasia
+EXPO_PUBLIC_DEVICE_TOPICS=saklar1,saklar2
+```
+
+- `EXPO_PUBLIC_MQTT_WS_URL`, `EXPO_PUBLIC_MQTT_USERNAME`, `EXPO_PUBLIC_MQTT_PASSWORD` mengisi form
+  koneksi.
+- `EXPO_PUBLIC_DEVICE_TOPICS` (pisahkan dengan koma) otomatis ditambahkan sebagai perangkat setelah
+  tersambung.
+- Variabel `EXPO_PUBLIC_*` di-inline Expo saat bundling; restart Metro (`npm start -- --clear`) setelah
+  mengubah `.env`. Jangan commit kredensial asli.
+
+## Broker hanya TCP 1883? Pakai bridge WebSocket
+
+Kalau broker MQTT hanya membuka port TCP 1883 (tanpa listener WebSocket), jalankan bridge dev dari
+root repo — script `examples/ws-bridge.mjs` meneruskan MQTT over WebSocket ke broker TCP:
+
+```bash
+# isi .env di root repo (diabaikan git)
+cat > .env <<'EOF'
+MQTT_URL=mqtt://192.168.80.1:1883
+MQTT_USERNAME=user
+MQTT_PASSWORD=rahasia
+WS_HOST=0.0.0.0
+WS_PORT=9001
+# opsional; defaultnya sama dengan kredensial upstream
+WS_USERNAME=user
+WS_PASSWORD=rahasia
+EOF
+
+node examples/ws-bridge.mjs
+```
+
+Lalu arahkan `EXPO_PUBLIC_MQTT_WS_URL` di app ke `ws://IP_KOMPUTER:9001` (IP LAN komputer yang
+menjalankan bridge, mis. `192.168.80.242`), dan pastikan firewall mengizinkan port 9001. HP/emulator
+harus berada di jaringan yang bisa menjangkau komputer tersebut. Bridge ini untuk development; untuk
+produksi lebih baik aktifkan listener WebSocket langsung di broker.
+
 ## Menjalankan
 
 Dari root repo, build SDK terlebih dahulu (SDK di-link lewat `file:../..`):
@@ -60,9 +105,10 @@ npm run typecheck
 
 ## Struktur
 
-- `App.tsx` — layar utama: koneksi, discovery, daftar perangkat
+- `App.tsx` — layar utama: koneksi, discovery, daftar perangkat, auto-attach topic default
 - `src/useTasmotaDevices.ts` — hook state SDK (`TasmotaClient`, `Device`, event `change`, `discover`,
   `detect`, `run`)
+- `src/defaults.ts` — pembaca `EXPO_PUBLIC_*` dari `.env`
 - `src/components/ConnectionCard.tsx` — form broker & status koneksi
 - `src/components/DeviceCard.tsx` — kartu perangkat: power, dimmer, channel OpenBeken, konsol perintah
 - `src/components/ui.tsx`, `src/theme.ts` — komponen dasar dan palet warna

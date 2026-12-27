@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator,
@@ -14,14 +14,36 @@ import {
 import { ConnectionCard } from './src/components/ConnectionCard';
 import { DeviceCard } from './src/components/DeviceCard';
 import { Button, Card, Input } from './src/components/ui';
+import { defaultTopics } from './src/defaults';
 import { colors } from './src/theme';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
 
 export default function App() {
   const mqtt = useTasmotaDevices();
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState(defaultTopics[0] ?? '');
   const [expanded, setExpanded] = useState<string | null>(null);
   const devices = Object.values(mqtt.devices);
+  const defaultsAttachedRef = useRef(false);
+
+  // Jika EXPO_PUBLIC_DEVICE_TOPICS diisi, daftarkan topic itu otomatis setelah tersambung.
+  useEffect(() => {
+    if (mqtt.status !== 'connected') {
+      defaultsAttachedRef.current = false;
+      return;
+    }
+    if (defaultsAttachedRef.current || defaultTopics.length === 0) return;
+    defaultsAttachedRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      for (const defaultTopic of defaultTopics) {
+        if (cancelled) return;
+        await mqtt.addDevice(defaultTopic);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mqtt.status, mqtt.addDevice]);
 
   const handleAdd = async () => {
     const value = topic.trim();

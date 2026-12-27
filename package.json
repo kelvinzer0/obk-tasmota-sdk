@@ -37,6 +37,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "aedes": "^2.2.1",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "ws": "^8.23.4"
   }
 }

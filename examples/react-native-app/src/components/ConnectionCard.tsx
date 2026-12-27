@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ConnectionStatus } from '../useTasmotaDevices';
+import { defaultBrokerUrl, defaultPassword, defaultUsername } from '../defaults';
 import { colors } from '../theme';
 import { Button, Card, Input, Pill } from './ui';
 
@@ -11,9 +12,9 @@ interface Props {
 }
 
 export function ConnectionCard({ status, onConnect, onDisconnect }: Props) {
-  const [url, setUrl] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [url, setUrl] = useState(defaultBrokerUrl);
+  const [username, setUsername] = useState(defaultUsername);
+  const [password, setPassword] = useState(defaultPassword);
 
   const editable = status === 'disconnected';
   const statusTone = status === 'connected' ? 'success' : status === 'connecting' ? 'warn' : 'neutral';
