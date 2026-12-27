@@ -1,0 +1,25 @@
+{
+  "name": "obk-tasmota-example-rn",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "build:sdk": "npm --prefix ../.. run build",
+    "start": "npm run build:sdk && expo start",
+    "android": "npm run build:sdk && expo start --android",
+    "ios": "npm run build:sdk && expo start --ios",
+    "web": "npm run build:sdk && expo start --web",
+    "typecheck": "npm run build:sdk && tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-status-bar": "~58.0.6",
+    "obk-tasmota-mqtt": "file:../..",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}
