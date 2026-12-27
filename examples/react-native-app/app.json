@@ -7,9 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.obktasmota.example"
     },
     "android": {
+      "package": "com.obktasmota.example",
       "adaptiveIcon": {
         "backgroundColor": "#070d18",
         "foregroundImage": "./assets/android-icon-foreground.png",

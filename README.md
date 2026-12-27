@@ -98,7 +98,7 @@ OpenBeken). Periksa lisensi keduanya sebelum mendistribusikan secara komersial.
 
 ## Dokumentasi
 - [docs.md](docs.md) — daftar lengkap perintah Tasmota & OpenBeken
-- [examples/react-native-app](examples/react-native-app) — contoh aplikasi React Native (Expo) memakai SDK via WebSocket MQTT
+- [examples/react-native-app](examples/react-native-app) — contoh aplikasi React Native (Expo) memakai SDK via WebSocket MQTT; APK release dibangun otomatis oleh workflow [Android APK Example](.github/workflows/android-apk.yml) dan diunggah sebagai artifact `obk-tasmota-example-apk`
 
 ## Lisensi
 Proyek ini berlisensi [GPL-3.0](LICENSE).

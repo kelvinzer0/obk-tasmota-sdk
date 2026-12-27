@@ -83,6 +83,23 @@ menjalankan bridge, mis. `192.168.80.242`), dan pastikan firewall mengizinkan po
 harus berada di jaringan yang bisa menjangkau komputer tersebut. Bridge ini untuk development; untuk
 produksi lebih baik aktifkan listener WebSocket langsung di broker.
 
+## Build APK otomatis (GitHub Actions)
+
+Workflow `.github/workflows/android-apk.yml` membangun APK Android secara otomatis di GitHub Actions
+(tidak perlu build Gradle di komputer lokal). Workflow berjalan saat push/PR yang menyentuh app atau
+SDK, dan bisa dipicu manual lewat tab **Actions → Android APK Example → Run workflow**.
+
+- Hasil build diunggah sebagai artifact **`obk-tasmota-example-apk`** berisi
+  `obk-tasmota-example-release.apk`.
+- Download lewat UI Actions, atau dengan GitHub CLI:
+  ```bash
+  gh run download -n obk-tasmota-example-apk
+  ```
+- APK memakai skema release (JS bundle sudah tertanam, tidak butuh Metro) dan ditandatangani debug
+  keystore hasil `expo prebuild` — cocok untuk testing, bukan untuk Play Store.
+- File `.env` tidak ikut di-commit, jadi APK dari CI tidak membawa kredensial broker; isi URL/kredensial
+  broker langsung di form aplikasi.
+
 ## Menjalankan
 
 Dari root repo, build SDK terlebih dahulu (SDK di-link lewat `file:../..`):
