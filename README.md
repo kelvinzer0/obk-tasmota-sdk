@@ -10,6 +10,15 @@
 
 SDK TypeScript untuk mengontrol **OpenBeken** dan **Tasmota** lewat MQTT, di Node.js (18+) atau browser.
 
+> **Penting — SDK ini membutuhkan broker MQTT.** `obk-tasmota-mqtt` adalah *client* MQTT, **bukan broker**. Agar bisa dipakai harus ada broker MQTT yang sudah berjalan dan dapat dijangkau (mis. Mosquitto, EMQX, atau Aedes), serta perangkat Tasmota/OpenBeken yang terhubung ke broker yang sama. Tanpa broker, `TasmotaClient.connect()` tidak bisa menyambung dan tidak ada perangkat yang bisa dikontrol.
+
+## Prasyarat broker MQTT
+
+- **Node.js**: gunakan broker TCP/TLS, mis. `mqtt://192.168.1.10:1883` atau `mqtts://...`.
+- **Browser / React Native**: wajib WebSocket, mis. `ws://192.168.1.10:9001` atau `wss://...`; aktifkan listener WebSocket di broker (contoh konfigurasi Mosquitto ada di bagian [Browser (Mosquitto)](#browser-mosquitto)).
+- **Broker hanya membuka TCP 1883?** Untuk development bisa pakai bridge yang disediakan repo: `node examples/ws-bridge.mjs` (konfigurasi lewat `.env` root; detail di [README app React Native](examples/react-native-app/README.md)). Bridge meneruskan MQTT over WebSocket ke broker TCP.
+- SDK tidak membuat/menjalankan broker, tidak menyimpan antrian pesan saat offline, dan tidak mengatur auth/ACL/topics broker — semua itu tetap konfigurasi broker dan perangkat.
+
 Fitur utama:
 
 - Client MQTT ringan untuk Node.js dan browser (WebSocket)
@@ -50,14 +59,14 @@ await d.command('Status', 0);    // perintah konsol apa pun
 membalas di sana, pakai `command()` dan dengarkan `change`.
 
 ## Browser (Mosquitto)
-Browser tidak bisa TCP MQTT, jadi aktifkan WebSocket di `mosquitto.conf`:
+Browser dan React Native tidak bisa TCP MQTT, jadi broker **harus** membuka listener WebSocket di `mosquitto.conf`:
 
     listener 9001
     protocol websockets
     allow_anonymous false
     password_file /etc/mosquitto/passwd
 
-Lalu sambungkan ke `ws://IP_BROKER:9001`. Halaman HTTPS wajib memakai `wss://`.
+Lalu sambungkan ke `ws://IP_BROKER:9001`. Halaman HTTPS wajib memakai `wss://`. Jika broker hanya TCP 1883, pakai bridge dev di atas atau aktifkan listener websockets di broker.
 
 **Keamanan:** kredensial di kode frontend bisa dibaca siapa saja. Untuk aplikasi publik,
 beri tiap pengguna akun broker dengan ACL terbatas, atau lewatkan perintah melalui backend.

@@ -17,6 +17,12 @@ export interface ClientEvents {
   error: Error;
 }
 
+/**
+ * Client MQTT untuk Tasmota & OpenBeken.
+ *
+ * SDK ini BUKAN broker: membutuhkan broker MQTT yang sudah berjalan (Mosquitto, EMQX, Aedes,
+ * dll.) dan dapat dijangkau, serta perangkat yang terhubung ke broker yang sama.
+ */
 export class TasmotaClient extends Emitter<ClientEvents> {
   private devices = new Map<string, Device>();
   private listeners = new Set<(topic: string, payload: string) => void>();
@@ -33,9 +39,22 @@ export class TasmotaClient extends Emitter<ClientEvents> {
     });
   }
 
-  /** Server: mqtt://, mqtts://. Browser: ws://, wss:// */
+  /**
+   * Menyambung ke broker MQTT yang sudah berjalan (SDK ini tidak menyediakan broker).
+   * - Node.js: `mqtt://host:1883` atau `mqtts://...`
+   * - Browser / React Native: `ws://host:9001` atau `wss://...` (listener WebSocket broker wajib aktif)
+   */
   static async connect(url: string, options: IClientOptions = {}): Promise<TasmotaClient> {
-    return new TasmotaClient(await mqtt.connectAsync(url, options));
+    try {
+      return new TasmotaClient(await mqtt.connectAsync(url, options));
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Gagal tersambung ke broker MQTT (${url}). SDK ini membutuhkan broker MQTT yang berjalan dan dapat dijangkau; ` +
+          `Node.js pakai mqtt://host:1883, browser/React Native pakai ws://host:9001 dengan listener websockets aktif. ` +
+          `Penyebab: ${reason}`,
+      );
+    }
   }
 
   private publish = async (topic: string, payload: string) => {
