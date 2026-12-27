@@ -12,11 +12,18 @@
     "typecheck": "npm run build:sdk && tsc --noEmit"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.5",
+    "expo-clipboard": "~58.0.4",
+    "expo-haptics": "~58.0.8",
+    "expo-network": "~58.0.6",
     "expo-status-bar": "~58.0.6",
     "obk-tasmota-mqtt": "file:../..",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-native": "0.88.2",
+    "react-native-qrcode-svg": "^6.3.60",
+    "react-native-svg": "15.16.0",
+    "react-native-tcp-socket": "^6.4.5"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

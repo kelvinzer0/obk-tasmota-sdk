@@ -1,0 +1,656 @@
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { colors, radii } from '../theme';
+import {
+  WEEKDAY_LABELS,
+  type AppConfig,
+  type AutomationAction,
+  type AutomationRule,
+  type AutomationTrigger,
+  type PairedDevice,
+  type Scene,
+  type SceneAction,
+  type SceneActionKind,
+} from '../types';
+import { buildSharePayload } from '../storage';
+import { Button, Chip, Input } from './ui';
+import { CenterModal, FullScreenModal } from './common';
+
+const EMOJI_CHOICES = ['🌙', '☀️', '🎬', '🎉', '🏠', '🚪', '❄️', '💡', '🛋️', '⚡'];
+const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
+const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
+
+function ActionSelector({
+  value,
+  onChange,
+  allowNone,
+}: {
+  value: SceneActionKind | undefined;
+  onChange: (value: SceneActionKind | undefined) => void;
+  allowNone?: boolean;
+}) {
+  return (
+    <View style={styles.chipRow}>
+      {ACTION_KINDS.map((kind) => (
+        <Chip
+          key={kind}
+          label={kind === 'ON' ? 'Nyalakan' : kind === 'OFF' ? 'Matikan' : 'Balik'}
+          active={value === kind}
+          onPress={() => onChange(allowNone && value === kind ? undefined : kind)}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function SceneModal({
+  visible,
+  scene,
+  devices,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  scene: Scene | null;
+  devices: PairedDevice[];
+  onClose: () => void;
+  onSave: (data: { name: string; emoji: string; actions: SceneAction[] }) => void;
+}) {
+  const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState('⚡');
+  const [actions, setActions] = useState<Record<string, SceneActionKind | undefined>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setName(scene?.name ?? '');
+    setEmoji(scene?.emoji ?? '⚡');
+    const next: Record<string, SceneActionKind | undefined> = {};
+    for (const action of scene?.actions ?? []) next[action.deviceTopic] = action.action;
+    setActions(next);
+    setError(null);
+  }, [visible, scene]);
+
+  const save = () => {
+    if (!name.trim()) {
+      setError('Beri nama skenario terlebih dahulu');
+      return;
+    }
+    const list: SceneAction[] = Object.entries(actions)
+      .filter((entry): entry is [string, SceneActionKind] => Boolean(entry[1]))
+      .map(([deviceTopic, action]) => ({ deviceTopic, action }));
+    if (list.length === 0) {
+      setError('Pilih minimal satu aksi perangkat');
+      return;
+    }
+    onSave({ name: name.trim(), emoji, actions: list });
+  };
+
+  const rows: { topic: string; label: string; sub: string }[] = [
+    { topic: '*', label: 'Semua perangkat', sub: 'Berlaku untuk seluruh perangkat terpasang' },
+    ...devices.map((d) => ({ topic: d.topic, label: d.name, sub: `${d.room} • ${d.topic}` })),
+  ];
+
+  return (
+    <FullScreenModal
+      visible={visible}
+      title={scene ? 'Edit Skenario' : 'Skenario Baru'}
+      subtitle="Tap-to-Run — jalankan banyak aksi dengan satu sentuhan"
+      onClose={onClose}
+      footer={<Button label="Simpan Skenario" tone="primary" onPress={save} />}
+    >
+      <Text style={styles.fieldLabel}>Nama skenario</Text>
+      <Input
+        value={name}
+        onChangeText={setName}
+        placeholder="mis. Mode Tidur"
+        maxLength={32}
+      />
+      <Text style={styles.fieldLabel}>Ikon</Text>
+      <View style={styles.wrapRow}>
+        {EMOJI_CHOICES.map((item) => (
+          <Chip key={item} label={item} active={emoji === item} onPress={() => setEmoji(item)} />
+        ))}
+      </View>
+
+      <Text style={styles.fieldLabel}>Aksi perangkat</Text>
+      {rows.map((row) => (
+        <View key={row.topic} style={styles.actionCard}>
+          <Text style={styles.actionTitle}>{row.label}</Text>
+          <Text style={styles.actionSub}>{row.sub}</Text>
+          <ActionSelector
+            value={actions[row.topic]}
+            allowNone
+            onChange={(value) => setActions((prev) => ({ ...prev, [row.topic]: value }))}
+          />
+        </View>
+      ))}
+      {devices.length === 0 ? (
+        <Text style={styles.hint}>
+          Belum ada perangkat terpasang. Kamu bisa memakai opsi “Semua perangkat” dulu.
+        </Text>
+      ) : null}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+    </FullScreenModal>
+  );
+}
+
+export function ScheduleModal({
+  visible,
+  initialDeviceTopic,
+  devices,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  initialDeviceTopic?: string;
+  devices: PairedDevice[];
+  onClose: () => void;
+  onSave: (data: {
+    deviceTopic: string;
+    time: string;
+    days: string;
+    action: 'ON' | 'OFF';
+  }) => Promise<void>;
+}) {
+  const [deviceTopic, setDeviceTopic] = useState('');
+  const [time, setTime] = useState('22:00');
+  const [days, setDays] = useState([true, true, true, true, true, true, true]);
+  const [action, setAction] = useState<'ON' | 'OFF'>('OFF');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setDeviceTopic(initialDeviceTopic ?? devices[0]?.topic ?? '');
+    setTime('22:00');
+    setDays([true, true, true, true, true, true, true]);
+    setAction('OFF');
+    setError(null);
+    setSaving(false);
+  }, [visible, initialDeviceTopic, devices]);
+
+  const save = async () => {
+    if (!deviceTopic) {
+      setError('Pilih perangkat tujuan');
+      return;
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+      setError('Format waktu harus HH:MM, misalnya 22:00');
+      return;
+    }
+    if (!days.some(Boolean)) {
+      setError('Pilih minimal satu hari');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        deviceTopic,
+        time: time.trim(),
+        days: days.map((on) => (on ? '1' : '0')).join(''),
+        action,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FullScreenModal
+      visible={visible}
+      title="Tambah Jadwal"
+      subtitle="Ditulis ke memori perangkat jika firmware mendukung"
+      onClose={onClose}
+      footer={
+        <Button
+          label={saving ? 'Menyimpan...' : 'Simpan Jadwal'}
+          tone="primary"
+          loading={saving}
+          disabled={saving}
+          onPress={() => void save()}
+        />
+      }
+    >
+      <Text style={styles.fieldLabel}>Perangkat</Text>
+      {devices.length === 0 ? (
+        <Text style={styles.hint}>Tambahkan perangkat terlebih dahulu dari Beranda.</Text>
+      ) : (
+        <View style={styles.wrapRow}>
+          {devices.map((d) => (
+            <Chip
+              key={d.topic}
+              label={d.name}
+              active={deviceTopic === d.topic}
+              onPress={() => setDeviceTopic(d.topic)}
+            />
+          ))}
+        </View>
+      )}
+
+      <Text style={styles.fieldLabel}>Waktu (HH:MM)</Text>
+      <Input
+        value={time}
+        onChangeText={setTime}
+        placeholder="22:00"
+        keyboardType="numbers-and-punctuation"
+        maxLength={5}
+        autoCapitalize="none"
+      />
+      <View style={styles.chipRow}>
+        {TIME_PRESETS.map((preset) => (
+          <Chip key={preset} label={preset} active={time === preset} onPress={() => setTime(preset)} />
+        ))}
+      </View>
+
+      <Text style={styles.fieldLabel}>Ulangi pada hari</Text>
+      <View style={styles.chipRow}>
+        {WEEKDAY_LABELS.map((label, index) => (
+          <Chip
+            key={`${label}-${index}`}
+            label={label}
+            active={days[index]}
+            onPress={() =>
+              setDays((prev) => prev.map((value, i) => (i === index ? !value : value)))
+            }
+          />
+        ))}
+      </View>
+
+      <Text style={styles.fieldLabel}>Aksi</Text>
+      <View style={styles.chipRow}>
+        <Chip label="Matikan" active={action === 'OFF'} onPress={() => setAction('OFF')} />
+        <Chip label="Nyalakan" active={action === 'ON'} onPress={() => setAction('ON')} />
+      </View>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <Text style={styles.hint}>
+        Tasmota: jadwal ditulis ke Timer1–Timer16 di firmware dan tetap berjalan tanpa aplikasi.
+        OpenBeken: jadwal disimpan lokal dan dijalankan saat aplikasi terhubung ke broker.
+      </Text>
+    </FullScreenModal>
+  );
+}
+
+export function AutomationModal({
+  visible,
+  rule,
+  devices,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  rule: AutomationRule | null;
+  devices: PairedDevice[];
+  onClose: () => void;
+  onSave: (data: { name: string; trigger: AutomationTrigger; action: AutomationAction }) => void;
+}) {
+  const [name, setName] = useState('');
+  const [triggerType, setTriggerType] = useState<AutomationTrigger['type']>('time');
+  const [time, setTime] = useState('18:00');
+  const [powerTopic, setPowerTopic] = useState('');
+  const [powerOp, setPowerOp] = useState<'above' | 'below'>('above');
+  const [threshold, setThreshold] = useState('100');
+  const [stateTopic, setStateTopic] = useState('');
+  const [stateValue, setStateValue] = useState<'ON' | 'OFF'>('ON');
+  const [actionType, setActionType] = useState<'device' | 'notify'>('device');
+  const [targetTopic, setTargetTopic] = useState('');
+  const [targetAction, setTargetAction] = useState<SceneActionKind>('OFF');
+  const [message, setMessage] = useState('Rumah pintar memberi notifikasi');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setName(rule?.name ?? '');
+    const trigger = rule?.trigger;
+    setTriggerType(trigger?.type ?? 'time');
+    setTime(trigger?.type === 'time' ? trigger.time : '18:00');
+    setPowerTopic(trigger?.type === 'power' ? trigger.deviceTopic : devices[0]?.topic ?? '');
+    setPowerOp(trigger?.type === 'power' ? trigger.operator : 'above');
+    setThreshold(trigger?.type === 'power' ? String(trigger.threshold) : '100');
+    setStateTopic(trigger?.type === 'state' ? trigger.deviceTopic : devices[0]?.topic ?? '');
+    setStateValue(trigger?.type === 'state' ? trigger.state : 'ON');
+    const action = rule?.action;
+    setActionType(action?.type === 'notify' ? 'notify' : 'device');
+    setTargetTopic(action?.type === 'device' ? action.deviceTopic : devices[0]?.topic ?? '');
+    setTargetAction(action?.type === 'device' ? action.action : 'OFF');
+    setMessage(action?.type === 'notify' ? action.message : 'Rumah pintar memberi notifikasi');
+    setError(null);
+  }, [visible, rule, devices]);
+
+  const save = () => {
+    if (!name.trim()) {
+      setError('Beri nama otomasi terlebih dahulu');
+      return;
+    }
+    let trigger: AutomationTrigger;
+    if (triggerType === 'time') {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+        setError('Format waktu harus HH:MM');
+        return;
+      }
+      trigger = { type: 'time', time: time.trim() };
+    } else if (triggerType === 'sunset') {
+      trigger = { type: 'sunset' };
+    } else if (triggerType === 'power') {
+      const value = Number(threshold.replace(',', '.'));
+      if (!powerTopic) {
+        setError('Pilih perangkat untuk pemicu daya');
+        return;
+      }
+      if (!Number.isFinite(value) || value < 0) {
+        setError('Batas daya harus berupa angka Watt');
+        return;
+      }
+      trigger = { type: 'power', deviceTopic: powerTopic, operator: powerOp, threshold: value };
+    } else {
+      if (!stateTopic) {
+        setError('Pilih perangkat untuk pemicu status');
+        return;
+      }
+      trigger = { type: 'state', deviceTopic: stateTopic, state: stateValue };
+    }
+
+    let action: AutomationAction;
+    if (actionType === 'notify') {
+      if (!message.trim()) {
+        setError('Isi pesan notifikasi');
+        return;
+      }
+      action = { type: 'notify', message: message.trim() };
+    } else {
+      if (!targetTopic) {
+        setError('Pilih perangkat target aksi');
+        return;
+      }
+      action = { type: 'device', deviceTopic: targetTopic, action: targetAction };
+    }
+    onSave({ name: name.trim(), trigger, action });
+  };
+
+  const deviceChips = (selected: string, onSelect: (topic: string) => void) => (
+    <View style={styles.wrapRow}>
+      {devices.map((d) => (
+        <Chip key={d.topic} label={d.name} active={selected === d.topic} onPress={() => onSelect(d.topic)} />
+      ))}
+    </View>
+  );
+
+  return (
+    <FullScreenModal
+      visible={visible}
+      title={rule ? 'Edit Otomasi' : 'Otomasi Baru'}
+      subtitle="Jika-Maka otomatis berdasarkan peristiwa rumah"
+      onClose={onClose}
+      footer={<Button label="Simpan Otomasi" tone="primary" onPress={save} />}
+    >
+      <Text style={styles.fieldLabel}>Nama otomasi</Text>
+      <Input
+        value={name}
+        onChangeText={setName}
+        placeholder="mis. Matikan penanak nasi saat matang"
+        maxLength={48}
+      />
+
+      <Text style={styles.sectionLabel}>JIKA (Pemicu)</Text>
+      <View style={styles.chipRow}>
+        <Chip label="⏰ Waktu" active={triggerType === 'time'} onPress={() => setTriggerType('time')} />
+        <Chip
+          label="🌅 Matahari terbenam"
+          active={triggerType === 'sunset'}
+          onPress={() => setTriggerType('sunset')}
+        />
+        <Chip
+          label="⚡ Batas daya"
+          active={triggerType === 'power'}
+          onPress={() => setTriggerType('power')}
+        />
+        <Chip
+          label="🔌 Status perangkat"
+          active={triggerType === 'state'}
+          onPress={() => setTriggerType('state')}
+        />
+      </View>
+
+      {triggerType === 'time' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Waktu setiap hari</Text>
+          <Input
+            value={time}
+            onChangeText={setTime}
+            placeholder="18:00"
+            keyboardType="numbers-and-punctuation"
+            maxLength={5}
+          />
+          <View style={styles.chipRow}>
+            {TIME_PRESETS.map((preset) => (
+              <Chip key={preset} label={preset} active={time === preset} onPress={() => setTime(preset)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {triggerType === 'sunset' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.hint}>
+            Pemicu berjalan sekali sehari saat matahari terbenam (perkiraan lokal pukul 18:00).
+          </Text>
+        </View>
+      ) : null}
+
+      {triggerType === 'power' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Perangkat dengan pengukuran daya</Text>
+          {deviceChips(powerTopic, setPowerTopic)}
+          <View style={styles.chipRow}>
+            <Chip label="Di atas" active={powerOp === 'above'} onPress={() => setPowerOp('above')} />
+            <Chip label="Di bawah" active={powerOp === 'below'} onPress={() => setPowerOp('below')} />
+          </View>
+          <Text style={styles.fieldLabel}>Batas daya (Watt)</Text>
+          <Input
+            value={threshold}
+            onChangeText={setThreshold}
+            placeholder="100"
+            keyboardType="numeric"
+          />
+        </View>
+      ) : null}
+
+      {triggerType === 'state' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Perangkat pemicu</Text>
+          {deviceChips(stateTopic, setStateTopic)}
+          <View style={styles.chipRow}>
+            <Chip label="Saat menyala" active={stateValue === 'ON'} onPress={() => setStateValue('ON')} />
+            <Chip label="Saat mati" active={stateValue === 'OFF'} onPress={() => setStateValue('OFF')} />
+          </View>
+        </View>
+      ) : null}
+
+      <Text style={styles.sectionLabel}>MAKA (Aksi)</Text>
+      <View style={styles.chipRow}>
+        <Chip
+          label="🔌 Kontrol perangkat"
+          active={actionType === 'device'}
+          onPress={() => setActionType('device')}
+        />
+        <Chip
+          label="🔔 Kirim notifikasi"
+          active={actionType === 'notify'}
+          onPress={() => setActionType('notify')}
+        />
+      </View>
+      {actionType === 'device' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Perangkat target</Text>
+          {deviceChips(targetTopic, setTargetTopic)}
+          <ActionSelector value={targetAction} onChange={(value) => value && setTargetAction(value)} />
+        </View>
+      ) : (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Pesan notifikasi</Text>
+          <Input
+            value={message}
+            onChangeText={setMessage}
+            placeholder="mis. Daya penanak nasi sudah selesai"
+            maxLength={100}
+          />
+        </View>
+      )}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+    </FullScreenModal>
+  );
+}
+
+export function QrModal({
+  visible,
+  config,
+  onClose,
+}: {
+  visible: boolean;
+  config: AppConfig;
+  onClose: () => void;
+}) {
+  const payload = useMemo(() => buildSharePayload(config), [config]);
+  const qrSize = 228;
+  return (
+    <CenterModal
+      visible={visible}
+      title="Bagikan Rumah"
+      subtitle="Berisi daftar perangkat & kredensial broker MQTT lokal"
+      onClose={onClose}
+    >
+      <View style={styles.shareSummary}>
+        <Text style={styles.shareHouse}>{config.houseName}</Text>
+        <Text style={styles.shareMeta}>
+          {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
+          {config.automations.length} otomasi
+        </Text>
+      </View>
+      <View style={styles.qrWrap}>
+        <QRCode value={payload} size={qrSize} backgroundColor="#ffffff" color="#04121f" ecl="M" />
+      </View>
+      <Text style={styles.qrBroker} numberOfLines={1}>
+        Broker: {config.broker.url || 'belum diatur'}
+      </Text>
+      <Text style={styles.qrWarning}>
+        ⚠️ QR memuat username/password broker. Bagikan hanya kepada orang yang dipercaya. Pindai QR
+        ini di ponsel lain dengan pemindai QR, lalu tempel JSON hasilnya di Saya → Backup &amp;
+        Pulihkan untuk berbagi perangkat dan akses broker.
+      </Text>
+    </CenterModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  fieldLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 14,
+    marginBottom: 7,
+  },
+  sectionLabel: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  wrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  actionCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: 12,
+    marginBottom: 10,
+  },
+  actionTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  actionSub: {
+    color: colors.faint,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  inlineCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: 12,
+    marginTop: 10,
+  },
+  hint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 10,
+  },
+  errorText: {
+    color: colors.dangerText,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 12,
+    backgroundColor: colors.dangerBg,
+    borderColor: colors.danger,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+  },
+  shareSummary: {
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  shareHouse: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  shareMeta: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  qrWrap: {
+    alignSelf: 'center',
+    backgroundColor: '#ffffff',
+    padding: 16,
+    borderRadius: 20,
+    marginVertical: 10,
+  },
+  qrBroker: {
+    color: colors.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  qrWarning: {
+    color: colors.warnText,
+    fontSize: 12,
+    lineHeight: 18,
+    backgroundColor: colors.warnBg,
+    borderColor: colors.warn,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 12,
+  },
+});

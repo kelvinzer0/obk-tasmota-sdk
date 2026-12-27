@@ -6,6 +6,14 @@ import { assertSegment, buildTopic, parseJson, type Prefix } from './topics.js';
 
 export type PowerAction = 'ON' | 'OFF' | 'TOGGLE';
 
+/** LWT/connected bisa berisi online/offline (Tasmota) atau 1/0 (OpenBeken). */
+const parseOnlineFlag = (payload: string): boolean | undefined => {
+  const value = payload.trim().toLowerCase();
+  if (['online', '1', 'true', 'connected', 'on'].includes(value)) return true;
+  if (['offline', '0', 'false', 'disconnected', 'off'].includes(value)) return false;
+  return undefined;
+};
+
 export interface DeviceOptions {
   /** Topik perangkat (Tasmota: Topic, OpenBeken: Client Topic). */
   topic: string;
@@ -154,8 +162,11 @@ export class Device extends Emitter<DeviceEvents> {
       const key = topic.slice(tele.length);
       const json = parseJson(payload);
       if (key === 'LWT') {
-        this.state.online = payload.toLowerCase() === 'online';
-        changed = true;
+        const online = parseOnlineFlag(payload);
+        if (online !== undefined) {
+          this.state.online = online;
+          changed = true;
+        }
       } else if (key === 'STATE' && json) {
         this.state.telemetry = json;
         this.applyPower(json);
@@ -167,7 +178,8 @@ export class Device extends Emitter<DeviceEvents> {
     } else if (topic.startsWith(own)) {
       const parts = topic.slice(own.length).split('/');
       if (parts[0] === 'connected') {
-        this.state.online = payload.toLowerCase() === 'online';
+        const online = parseOnlineFlag(payload);
+        this.state.online = online ?? true;
         changed = true;
       } else if (parts.length === 2 && parts[1] === 'get') {
         if (/^\d+$/.test(parts[0])) this.state.channels[+parts[0]] = Number(payload);

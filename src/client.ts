@@ -92,6 +92,8 @@ export class TasmotaClient extends Emitter<ClientEvents> {
           source: 'tasmota',
         });
       } else if (parts.length === 2 && parts[1] === 'connected' && !found.has(parts[0])) {
+        const flag = payload.trim().toLowerCase();
+        if (['offline', '0', 'false', 'disconnected', 'off'].includes(flag)) return;
         found.set(parts[0], { topic: parts[0], source: 'openbeken' });
       }
     };

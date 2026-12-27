@@ -1,17 +1,28 @@
 {
   "expo": {
-    "name": "OBK Tasmota Demo",
-    "slug": "obk-tasmota-demo",
+    "name": "Rumah Pintar",
+    "slug": "rumah-pintar-obk",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.obktasmota.example"
+      "bundleIdentifier": "com.obktasmota.example",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Rumah Pintar memindai broker MQTT dan perangkat pintar di jaringan Wi-Fi lokal.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "package": "com.obktasmota.example",
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_WIFI_STATE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#070d18",
         "foregroundImage": "./assets/android-icon-foreground.png",

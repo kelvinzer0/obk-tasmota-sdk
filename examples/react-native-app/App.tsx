@@ -1,184 +1,973 @@
-import { useEffect, useRef, useState } from 'react';
-import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   SafeAreaView,
-  ScrollView,
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { ConnectionCard } from './src/components/ConnectionCard';
-import { DeviceCard } from './src/components/DeviceCard';
-import { Button, Card, Input } from './src/components/ui';
-import { defaultTopics } from './src/defaults';
-import { colors } from './src/theme';
+import { StatusBar } from 'expo-status-bar';
+import * as Haptics from 'expo-haptics';
+import { defaultBrokerUrl, defaultPassword, defaultUsername } from './src/defaults';
+import {
+  clearConfigStorage,
+  loadConfig,
+  saveConfig,
+} from './src/storage';
+import {
+  dateKey,
+  defaultConfig,
+  type AppConfig,
+  type AutomationRule,
+  type PairedDevice,
+  type ScheduleRule,
+  type Scene,
+  type SceneActionKind,
+  makeId,
+} from './src/types';
+import { devicePowerState, getDeviceMetrics } from './src/metrics';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
+import { BottomNav, type TabKey } from './src/components/BottomNav';
+import { AuthModal } from './src/components/AuthModal';
+import { DiscoveryModal } from './src/components/DiscoveryModal';
+import {
+  AutomationModal,
+  QrModal,
+  SceneModal,
+  ScheduleModal,
+} from './src/components/FormModals';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { DetailScreen } from './src/screens/DetailScreen';
+import { AutomationScreen } from './src/screens/AutomationScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { colors, radii, shadows } from './src/theme';
+
+const seed = {
+  brokerUrl: defaultBrokerUrl,
+  username: defaultUsername,
+  password: defaultPassword,
+};
+
+type ToastTone = 'info' | 'success' | 'warn' | 'error';
+
+const topInset = Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 24 : 0;
 
 export default function App() {
-  const mqtt = useTasmotaDevices();
-  const [topic, setTopic] = useState(defaultTopics[0] ?? '');
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const devices = Object.values(mqtt.devices);
-  const autoSetupRef = useRef(false);
+  const [config, setConfig] = useState<AppConfig>(() => defaultConfig(seed));
+  const [hydrated, setHydrated] = useState(false);
+  const [tab, setTab] = useState<TabKey>('home');
+  const [detailTopic, setDetailTopic] = useState<string | null>(null);
+  const [discoveryOpen, setDiscoveryOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [sceneModal, setSceneModal] = useState<{ visible: boolean; scene: Scene | null }>({
+    visible: false,
+    scene: null,
+  });
+  const [scheduleModal, setScheduleModal] = useState<{ visible: boolean; deviceTopic?: string }>({
+    visible: false,
+  });
+  const [automationModal, setAutomationModal] = useState<{
+    visible: boolean;
+    rule: AutomationRule | null;
+  }>({ visible: false, rule: null });
+  const [qrOpen, setQrOpen] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string; tone: ToastTone } | null>(null);
 
-  // Setelah tersambung: pakai topic dari .env jika diisi, kalau tidak jalankan discovery otomatis.
+  const {
+    status,
+    error: mqttError,
+    info: mqttInfo,
+    needsAuth,
+    devices: liveDevices,
+    connect,
+    disconnect,
+    attach,
+    detach,
+    discoverDevices,
+    setPowerOptimistic,
+    runCommand,
+    programFirmwareTimer,
+    clearFirmwareTimer,
+    refreshEnergy,
+  } = useTasmotaDevices();
+
+  const configRef = useRef(config);
+  const liveRef = useRef(liveDevices);
+  configRef.current = config;
+  liveRef.current = liveDevices;
+
+  const attachedRef = useRef<Set<string>>(new Set());
+  const autoConnectDoneRef = useRef(false);
+  const authPromptedRef = useRef(false);
+  const automationRuntimeRef = useRef<Record<string, { lastCondition?: boolean; lastMinuteKey?: string }>>({});
+  const scheduleRuntimeRef = useRef<Record<string, string>>({});
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastIdRef = useRef(0);
+
+  const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
+    const id = ++toastIdRef.current;
+    setToast({ id, message, tone });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast((current) => (current?.id === id ? null : current));
+    }, 3600);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    [],
+  );
+
+  // Muat konfigurasi lokal sekali saat aplikasi dibuka.
   useEffect(() => {
-    if (mqtt.status !== 'connected') {
-      autoSetupRef.current = false;
-      return;
-    }
-    if (autoSetupRef.current) return;
-    autoSetupRef.current = true;
     let cancelled = false;
-    void (async () => {
-      if (defaultTopics.length > 0) {
-        for (const defaultTopic of defaultTopics) {
-          if (cancelled) return;
-          await mqtt.addDevice(defaultTopic);
-        }
-      } else {
-        await mqtt.discover();
-      }
-    })();
+    void loadConfig(seed).then((loaded) => {
+      if (cancelled) return;
+      setConfig(loaded);
+      setHydrated(true);
+    });
     return () => {
       cancelled = true;
     };
-  }, [mqtt.status, mqtt.addDevice, mqtt.discover]);
+  }, []);
 
-  const handleAdd = async () => {
-    const value = topic.trim();
-    if (!value) return;
-    const ok = await mqtt.addDevice(value);
-    if (ok) {
-      setTopic('');
-      setExpanded(value);
+  // Simpan otomatis (debounce) setiap konfigurasi berubah.
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = setTimeout(() => {
+      void saveConfig(config).catch(() => undefined);
+    }, 180);
+    return () => clearTimeout(id);
+  }, [config, hydrated]);
+
+  // Auto-connect broker tersimpan saat aplikasi pertama kali siap.
+  useEffect(() => {
+    if (!hydrated || autoConnectDoneRef.current) return;
+    autoConnectDoneRef.current = true;
+    const broker = configRef.current.broker;
+    if (broker.url.trim()) {
+      void connect(broker.url, broker.username, broker.password);
     }
-  };
+  }, [hydrated, connect]);
+
+  // Tampilkan error MQTT sebagai toast singkat.
+  useEffect(() => {
+    if (mqttError) showToast(mqttError, 'error');
+  }, [mqttError, showToast]);
+
+  // Modal auth terbuka otomatis sekali saat broker meminta kredensial.
+  useEffect(() => {
+    if (needsAuth && !authPromptedRef.current) {
+      authPromptedRef.current = true;
+      setAuthOpen(true);
+    }
+    if (!needsAuth) authPromptedRef.current = false;
+  }, [needsAuth]);
+
+  // Pasang / lepas listener perangkat sesuai konfigurasi & status koneksi.
+  useEffect(() => {
+    if (status !== 'connected') {
+      attachedRef.current.clear();
+      return;
+    }
+    for (const meta of config.devices) {
+      if (attachedRef.current.has(meta.topic)) continue;
+      attachedRef.current.add(meta.topic);
+      void attach(meta.topic, {
+        name: meta.name,
+        fullTopic: meta.fullTopic,
+        source: meta.firmware,
+      }).catch((err) => {
+        attachedRef.current.delete(meta.topic);
+        showToast(
+          `Gagal memasang ${meta.name}: ${err instanceof Error ? err.message : String(err)}`,
+          'error',
+        );
+      });
+    }
+    for (const topic of [...attachedRef.current]) {
+      if (!config.devices.some((d) => d.topic === topic)) {
+        detach(topic);
+        attachedRef.current.delete(topic);
+      }
+    }
+  }, [status, config.devices, attach, detach, showToast]);
+
+  // Pastikan detail tertutup jika perangkat dihapus.
+  useEffect(() => {
+    if (detailTopic && !config.devices.some((d) => d.topic === detailTopic)) {
+      setDetailTopic(null);
+    }
+  }, [detailTopic, config.devices]);
+
+  const applyDeviceAction = useCallback(
+    async (topic: string, action: SceneActionKind, channel = 1): Promise<boolean> => {
+      const live = liveRef.current[topic];
+      if (!live) return false;
+      const current = devicePowerState(live, channel);
+      let target: boolean;
+      if (action === 'ON') target = true;
+      else if (action === 'OFF') target = false;
+      else target = !current;
+      if (target === current) return true;
+      return setPowerOptimistic(topic, channel, target);
+    },
+    [setPowerOptimistic],
+  );
+
+  const toggleDeviceOptimistic = useCallback(
+    (topic: string) => {
+      const live = liveRef.current[topic];
+      const current = devicePowerState(live, 1);
+      void Haptics.selectionAsync().catch(() => undefined);
+      void setPowerOptimistic(topic, 1, !current);
+    },
+    [setPowerOptimistic],
+  );
+
+  const setPowerFromDetail = useCallback(
+    (topic: string, channel: number, on: boolean) => {
+      void setPowerOptimistic(topic, channel, on);
+    },
+    [setPowerOptimistic],
+  );
+
+  const refreshDevice = useCallback(
+    (topic: string) => {
+      void refreshEnergy(topic);
+    },
+    [refreshEnergy],
+  );
+
+  const runScene = useCallback(
+    (scene: Scene) => {
+      const devices = configRef.current.devices;
+      const tasks: Promise<boolean>[] = [];
+      for (const action of scene.actions) {
+        const targets =
+          action.deviceTopic === '*'
+            ? devices.map((d) => d.topic)
+            : devices.some((d) => d.topic === action.deviceTopic)
+              ? [action.deviceTopic]
+              : [];
+        for (const topic of targets) {
+          tasks.push(applyDeviceAction(topic, action.action, 1));
+        }
+      }
+      if (tasks.length === 0) {
+        showToast('Skenario ini belum memiliki perangkat target.', 'warn');
+        return;
+      }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
+      showToast(`${scene.emoji} ${scene.name} dijalankan`, 'success');
+      void Promise.all(tasks);
+    },
+    [applyDeviceAction, showToast],
+  );
+
+  const runAutomationRule = useCallback(
+    (rule: AutomationRule) => {
+      if (rule.action.type === 'notify') {
+        showToast(`🔔 ${rule.action.message}`, 'info');
+        return;
+      }
+      void applyDeviceAction(rule.action.deviceTopic, rule.action.action, 1).then((ok) => {
+        if (ok) showToast(`⚡ ${rule.name} dijalankan`, 'success');
+        else showToast(`Otomasi “${rule.name}” gagal dijalankan`, 'warn');
+      });
+    },
+    [applyDeviceAction, showToast],
+  );
+
+  const evaluateAutomations = useCallback(() => {
+    const rules = configRef.current.automations;
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const today = dateKey(now);
+
+    for (const rule of rules) {
+      if (!rule.enabled) continue;
+      const runtime = automationRuntimeRef.current[rule.id] ?? {};
+      automationRuntimeRef.current[rule.id] = runtime;
+      let shouldFire = false;
+
+      if (rule.trigger.type === 'time') {
+        const stamp = `${today} ${hhmm}`;
+        if (hhmm === rule.trigger.time && runtime.lastMinuteKey !== stamp) {
+          runtime.lastMinuteKey = stamp;
+          shouldFire = true;
+        }
+      } else if (rule.trigger.type === 'sunset') {
+        const stamp = `${today} 18:00`;
+        if (hhmm === '18:00' && runtime.lastMinuteKey !== stamp) {
+          runtime.lastMinuteKey = stamp;
+          shouldFire = true;
+        }
+      } else if (rule.trigger.type === 'power') {
+        const live = liveRef.current[rule.trigger.deviceTopic];
+        if (!live) continue;
+        const power = getDeviceMetrics(live).powerW;
+        const cond =
+          rule.trigger.operator === 'above'
+            ? power > rule.trigger.threshold
+            : power < rule.trigger.threshold;
+        if (runtime.lastCondition === undefined) runtime.lastCondition = cond;
+        else if (cond && !runtime.lastCondition) {
+          runtime.lastCondition = true;
+          shouldFire = true;
+        } else {
+          runtime.lastCondition = cond;
+        }
+      } else if (rule.trigger.type === 'state') {
+        const live = liveRef.current[rule.trigger.deviceTopic];
+        if (!live) continue;
+        const cond = devicePowerState(live, 1) === (rule.trigger.state === 'ON');
+        if (runtime.lastCondition === undefined) runtime.lastCondition = cond;
+        else if (cond && !runtime.lastCondition) {
+          runtime.lastCondition = true;
+          shouldFire = true;
+        } else {
+          runtime.lastCondition = cond;
+        }
+      }
+
+      if (shouldFire) runAutomationRule(rule);
+    }
+  }, [runAutomationRule]);
+
+  const evaluateLocalSchedules = useCallback(() => {
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const today = dateKey(now);
+    const dayIndex = now.getDay();
+
+    for (const schedule of configRef.current.schedules) {
+      if (!schedule.enabled || schedule.firmwareStored) continue;
+      if (schedule.time !== hhmm || schedule.days[dayIndex] !== '1') continue;
+      const stamp = `${today} ${hhmm}`;
+      if (scheduleRuntimeRef.current[schedule.id] === stamp) continue;
+      scheduleRuntimeRef.current[schedule.id] = stamp;
+      void applyDeviceAction(schedule.deviceTopic, schedule.action, 1).then((ok) => {
+        const name =
+          configRef.current.devices.find((d) => d.topic === schedule.deviceTopic)?.name ??
+          schedule.deviceTopic;
+        if (ok) showToast(`📅 ${schedule.time} • ${name} ${schedule.action === 'ON' ? 'nyala' : 'mati'}`, 'success');
+        else showToast(`Jadwal ${schedule.time} gagal dijalankan untuk ${name}`, 'warn');
+      });
+    }
+  }, [applyDeviceAction, showToast]);
+
+  // Evaluasi otomasi saat state perangkat berubah (daya/status) & evaluasi waktu berkala.
+  useEffect(() => {
+    if (!hydrated) return;
+    evaluateAutomations();
+  }, [liveDevices, hydrated, evaluateAutomations]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const first = setTimeout(() => {
+      evaluateAutomations();
+      evaluateLocalSchedules();
+    }, 2500);
+    const id = setInterval(() => {
+      evaluateAutomations();
+      evaluateLocalSchedules();
+    }, 12000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [hydrated, evaluateAutomations, evaluateLocalSchedules]);
+
+  // Timer hitung mundur: eksekusi saat jatuh tempo lalu hapus dari daftar.
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = setInterval(() => {
+      const due = configRef.current.timers.filter((timer) => timer.endsAt <= Date.now());
+      if (due.length === 0) return;
+      const dueIds = new Set(due.map((timer) => timer.id));
+      setConfig((prev) => ({ ...prev, timers: prev.timers.filter((t) => !dueIds.has(t.id)) }));
+      for (const timer of due) {
+        void applyDeviceAction(timer.deviceTopic, timer.action, 1).then((ok) => {
+          const name =
+            configRef.current.devices.find((d) => d.topic === timer.deviceTopic)?.name ??
+            timer.deviceTopic;
+          showToast(
+            ok
+              ? `⏱ Timer selesai: ${name} ${timer.action === 'ON' ? 'dinyalakan' : 'dimatikan'}`
+              : `⏱ Timer selesai, tetapi ${name} gagal dikontrol`,
+            ok ? 'success' : 'warn',
+          );
+        });
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [hydrated, applyDeviceAction, showToast]);
+
+  // Akumulasi energi lokal tiap 30 detik untuk grafik kWh saat firmware tidak mengirim kWh.
+  useEffect(() => {
+    if (!hydrated) return;
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      // Batasi delta max 2 menit supaya tidak over-count setelah app di-background.
+      const hours = Math.min((now - last) / 3_600_000, 120_000 / 3_600_000);
+      last = now;
+      const additions: { topic: string; kwh: number }[] = [];
+      for (const meta of configRef.current.devices) {
+        const live = liveRef.current[meta.topic];
+        if (!live || live.online === false) continue;
+        const metrics = getDeviceMetrics(live);
+        if (metrics.powerW <= 0) continue;
+        if (metrics.energyTodayKwh > 0 || metrics.energyTotalKwh > 0) continue;
+        additions.push({ topic: meta.topic, kwh: (metrics.powerW * hours) / 1000 });
+      }
+      if (additions.length === 0) return;
+      const today = dateKey(new Date(now));
+      setConfig((prev) => {
+        const history = { ...prev.energyHistory };
+        for (const add of additions) {
+          const list = [...(history[add.topic] ?? [])];
+          const index = list.findIndex((p) => p.date === today);
+          if (index >= 0) list[index] = { date: today, kwh: list[index].kwh + add.kwh };
+          else list.push({ date: today, kwh: add.kwh });
+          history[add.topic] = list.slice(-180);
+        }
+        return { ...prev, energyHistory: history };
+      });
+    }, 30000);
+    return () => clearInterval(id);
+  }, [hydrated]);
+
+  const handlePair = useCallback(
+    async (data: {
+      topic: string;
+      name: string;
+      room: string;
+      icon: PairedDevice['icon'];
+      fullTopic?: string;
+      firmware?: 'tasmota' | 'openbeken';
+    }) => {
+      if (configRef.current.devices.some((d) => d.topic === data.topic)) {
+        throw new Error('Perangkat dengan topic ini sudah terpasang');
+      }
+      const paired: PairedDevice = {
+        topic: data.topic,
+        fullTopic: data.fullTopic,
+        firmware: data.firmware,
+        name: data.name,
+        room: data.room,
+        icon: data.icon,
+        createdAt: Date.now(),
+      };
+      if (status === 'connected') {
+        await attach(paired.topic, {
+          name: paired.name,
+          fullTopic: paired.fullTopic,
+          source: paired.firmware,
+        });
+        attachedRef.current.add(paired.topic);
+      }
+      setConfig((prev) => ({ ...prev, devices: [...prev.devices, paired] }));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
+      showToast(`${paired.name} ditambahkan ke ${paired.room}`, 'success');
+    },
+    [attach, showToast, status],
+  );
+
+  const updateMeta = useCallback((topic: string, patch: Partial<PairedDevice>) => {
+    setConfig((prev) => ({
+      ...prev,
+      devices: prev.devices.map((d) => (d.topic === topic ? { ...d, ...patch } : d)),
+    }));
+  }, []);
+
+  const deleteDevice = useCallback(
+    (topic: string) => {
+      detach(topic);
+      attachedRef.current.delete(topic);
+      setConfig((prev) => ({
+        ...prev,
+        devices: prev.devices.filter((d) => d.topic !== topic),
+        schedules: prev.schedules.filter((s) => s.deviceTopic !== topic),
+        timers: prev.timers.filter((t) => t.deviceTopic !== topic),
+        automations: prev.automations.filter(
+          (a) =>
+            !(a.trigger.type === 'power' || a.trigger.type === 'state'
+              ? a.trigger.deviceTopic === topic
+              : false) &&
+            !(a.action.type === 'device' && a.action.deviceTopic === topic),
+        ),
+        scenes: prev.scenes.map((scene) => ({
+          ...scene,
+          actions: scene.actions.filter((a) => a.deviceTopic !== topic),
+        })),
+        energyHistory: Object.fromEntries(
+          Object.entries(prev.energyHistory).filter(([key]) => key !== topic),
+        ),
+      }));
+      showToast('Perangkat dihapus dari aplikasi', 'info');
+    },
+    [detach, showToast],
+  );
+
+  const handleSaveScene = useCallback(
+    (data: { name: string; emoji: string; actions: Scene['actions'] }) => {
+      const editing = sceneModal.scene;
+      if (editing) {
+        setConfig((prev) => ({
+          ...prev,
+          scenes: prev.scenes.map((scene) =>
+            scene.id === editing.id ? { ...scene, ...data } : scene,
+          ),
+        }));
+        showToast('Skenario diperbarui', 'success');
+      } else {
+        const scene: Scene = { id: makeId('scene'), ...data };
+        setConfig((prev) => ({ ...prev, scenes: [...prev.scenes, scene] }));
+        showToast('Skenario baru dibuat', 'success');
+      }
+      setSceneModal({ visible: false, scene: null });
+    },
+    [sceneModal.scene, showToast],
+  );
+
+  const deleteScene = useCallback(
+    (scene: Scene) => {
+      setConfig((prev) => ({ ...prev, scenes: prev.scenes.filter((s) => s.id !== scene.id) }));
+      showToast('Skenario dihapus', 'info');
+    },
+    [showToast],
+  );
+
+  const saveSchedule = useCallback(
+    async (data: {
+      deviceTopic: string;
+      time: string;
+      days: string;
+      action: 'ON' | 'OFF';
+    }) => {
+      const meta = configRef.current.devices.find((d) => d.topic === data.deviceTopic);
+      const firmware =
+        meta?.firmware ?? liveRef.current[data.deviceTopic]?.firmware ?? undefined;
+      let firmwareStored = false;
+      let firmwareIndex: number | undefined;
+
+      if (firmware === 'tasmota') {
+        const used = new Set(
+          configRef.current.schedules
+            .filter((s) => s.firmwareStored && s.firmwareIndex)
+            .map((s) => s.firmwareIndex),
+        );
+        let index = 1;
+        while (index <= 16 && used.has(index)) index += 1;
+        if (index <= 16) {
+          const result = await programFirmwareTimer(data.deviceTopic, index, {
+            time: data.time,
+            days: data.days,
+            action: data.action,
+          });
+          if (result.ok) {
+            firmwareStored = true;
+            firmwareIndex = index;
+          } else {
+            showToast(
+              `Timer perangkat gagal ditulis (${result.error ?? 'tidak didukung'}); jadwal disimpan lokal.`,
+              'warn',
+            );
+          }
+        } else {
+          showToast('Slot Timer Tasmota penuh (16). Jadwal disimpan lokal.', 'warn');
+        }
+      }
+
+      const schedule: ScheduleRule = {
+        id: makeId('schedule'),
+        deviceTopic: data.deviceTopic,
+        time: data.time,
+        days: data.days,
+        action: data.action,
+        enabled: true,
+        firmwareStored,
+        firmwareIndex,
+        createdAt: Date.now(),
+      };
+      setConfig((prev) => ({ ...prev, schedules: [...prev.schedules, schedule] }));
+      setScheduleModal({ visible: false });
+      showToast(
+        firmwareStored
+          ? 'Jadwal disimpan di memori perangkat (Tasmota).'
+          : 'Jadwal disimpan lokal dan berjalan saat aplikasi terhubung.',
+        firmwareStored ? 'success' : 'info',
+      );
+    },
+    [programFirmwareTimer, showToast],
+  );
+
+  const deleteSchedule = useCallback(
+    (id: string) => {
+      const schedule = configRef.current.schedules.find((s) => s.id === id);
+      setConfig((prev) => ({ ...prev, schedules: prev.schedules.filter((s) => s.id !== id) }));
+      delete scheduleRuntimeRef.current[id];
+      if (schedule?.firmwareStored && schedule.firmwareIndex) {
+        void clearFirmwareTimer(schedule.deviceTopic, schedule.firmwareIndex);
+      }
+      showToast('Jadwal dihapus', 'info');
+    },
+    [clearFirmwareTimer, showToast],
+  );
+
+  const toggleSchedule = useCallback((id: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      schedules: prev.schedules.map((s) =>
+        s.id === id && !s.firmwareStored ? { ...s, enabled: !s.enabled } : s,
+      ),
+    }));
+  }, []);
+
+  const saveAutomation = useCallback(
+    (data: { name: string; trigger: AutomationRule['trigger']; action: AutomationRule['action'] }) => {
+      const editing = automationModal.rule;
+      if (editing) {
+        setConfig((prev) => ({
+          ...prev,
+          automations: prev.automations.map((rule) =>
+            rule.id === editing.id ? { ...rule, ...data } : rule,
+          ),
+        }));
+        delete automationRuntimeRef.current[editing.id];
+        showToast('Otomasi diperbarui', 'success');
+      } else {
+        const rule: AutomationRule = { id: makeId('automation'), enabled: true, ...data };
+        setConfig((prev) => ({ ...prev, automations: [...prev.automations, rule] }));
+        showToast('Otomasi baru dibuat', 'success');
+      }
+      setAutomationModal({ visible: false, rule: null });
+    },
+    [automationModal.rule, showToast],
+  );
+
+  const toggleAutomation = useCallback((id: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      automations: prev.automations.map((rule) =>
+        rule.id === id ? { ...rule, enabled: !rule.enabled } : rule,
+      ),
+    }));
+    delete automationRuntimeRef.current[id];
+  }, []);
+
+  const deleteAutomation = useCallback(
+    (rule: AutomationRule) => {
+      setConfig((prev) => ({
+        ...prev,
+        automations: prev.automations.filter((a) => a.id !== rule.id),
+      }));
+      delete automationRuntimeRef.current[rule.id];
+      showToast('Otomasi dihapus', 'info');
+    },
+    [showToast],
+  );
+
+  const startTimer = useCallback(
+    (topic: string, action: 'ON' | 'OFF', minutes: number) => {
+      const timer = {
+        id: makeId('timer'),
+        deviceTopic: topic,
+        action,
+        minutes,
+        endsAt: Date.now() + minutes * 60_000,
+      };
+      setConfig((prev) => ({ ...prev, timers: [...prev.timers, timer] }));
+      const name = configRef.current.devices.find((d) => d.topic === topic)?.name ?? topic;
+      showToast(
+        `Timer ${minutes} menit dimulai: ${name} akan ${action === 'ON' ? 'menyala' : 'mati'}`,
+        'success',
+      );
+    },
+    [showToast],
+  );
+
+  const cancelTimer = useCallback(
+    (id: string) => {
+      setConfig((prev) => ({ ...prev, timers: prev.timers.filter((t) => t.id !== id) }));
+      showToast('Timer dibatalkan', 'info');
+    },
+    [showToast],
+  );
+
+  const openDiscovery = useCallback(() => setDiscoveryOpen(true), []);
+  const openAuth = useCallback(() => setAuthOpen(true), []);
+
+  const handleAuthSubmit = useCallback(
+    async (username: string, password: string) => {
+      const broker = { ...configRef.current.broker, username, password };
+      setConfig((prev) => ({ ...prev, broker }));
+      const result = await connect(broker.url, username, password);
+      if (result.ok) {
+        setAuthOpen(false);
+        showToast('Tersambung ke broker MQTT', 'success');
+      } else if (result.authRequired) {
+        showToast('Username atau password MQTT salah', 'error');
+      } else {
+        showToast(result.error ?? 'Gagal tersambung', 'error');
+      }
+    },
+    [connect, showToast],
+  );
+
+  const handleSaveBroker = useCallback(
+    async (broker: AppConfig['broker']) => {
+      setConfig((prev) => ({ ...prev, broker }));
+      return connect(broker.url, broker.username, broker.password);
+    },
+    [connect],
+  );
+
+  const handleDisconnect = useCallback(() => {
+    attachedRef.current.clear();
+    void disconnect();
+  }, [disconnect]);
+
+  const handleUpdateHouseName = useCallback(
+    (name: string) => {
+      setConfig((prev) => ({ ...prev, houseName: name }));
+      showToast('Nama rumah disimpan', 'success');
+    },
+    [showToast],
+  );
+
+  const handleRestoreConfig = useCallback(
+    async (next: AppConfig) => {
+      attachedRef.current.clear();
+      await disconnect();
+      setConfig(next);
+      if (next.broker.url.trim()) {
+        const result = await connect(next.broker.url, next.broker.username, next.broker.password);
+        if (result.ok) showToast('Pengaturan dipulihkan & broker tersambung', 'success');
+        else if (!result.authRequired) {
+          showToast(result.error ?? 'Broker dari backup gagal tersambung', 'error');
+        }
+      } else {
+        showToast('Pengaturan dipulihkan', 'success');
+      }
+    },
+    [connect, disconnect, showToast],
+  );
+
+  const handleResetAll = useCallback(async () => {
+    attachedRef.current.clear();
+    await disconnect();
+    await clearConfigStorage();
+    const fresh = defaultConfig(seed);
+    setConfig(fresh);
+    setDetailTopic(null);
+    setTab('home');
+    setSceneModal({ visible: false, scene: null });
+    setScheduleModal({ visible: false });
+    setAutomationModal({ visible: false, rule: null });
+    showToast('Semua data lokal dihapus', 'info');
+    if (fresh.broker.url.trim()) {
+      void connect(fresh.broker.url, fresh.broker.username, fresh.broker.password);
+    }
+  }, [connect, disconnect, showToast]);
+
+  const detailMeta = detailTopic
+    ? config.devices.find((d) => d.topic === detailTopic)
+    : undefined;
+
+  const connected = status === 'connected';
+
+  const openAddSchedule = useCallback((deviceTopic?: string) => {
+    setScheduleModal({ visible: true, deviceTopic });
+  }, []);
 
   return (
-    <SafeAreaView
-      style={[
-        styles.safe,
-        Platform.OS === 'android' && { paddingTop: RNStatusBar.currentHeight ?? 24 },
-      ]}
-    >
+    <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.flex}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.hero}>
-            <Text style={styles.kicker}>REACT NATIVE · SDK DEMO</Text>
-            <Text style={styles.title}>Tasmota &amp; OpenBeken</Text>
-            <Text style={styles.subtitle}>
-              Kontrol perangkat lewat MQTT over WebSocket menggunakan obk-tasmota-mqtt.
+      <View style={[styles.root, { paddingTop: topInset }]}>
+        {!hydrated ? (
+          <View style={styles.loading}>
+            <Text style={styles.loadingEmoji}>🏡</Text>
+            <ActivityIndicator color={colors.accent} size="large" />
+            <Text style={styles.loadingText}>Menyiapkan rumahmu...</Text>
+          </View>
+        ) : detailMeta && detailTopic ? (
+          <DetailScreen
+            config={config}
+            meta={detailMeta}
+            device={liveDevices[detailTopic]}
+            connected={connected}
+            schedules={config.schedules.filter((s) => s.deviceTopic === detailTopic)}
+            timers={config.timers.filter((t) => t.deviceTopic === detailTopic)}
+            brokerUrl={config.broker.url}
+            onBack={() => setDetailTopic(null)}
+            onToggle={setPowerFromDetail}
+            onStartTimer={startTimer}
+            onCancelTimer={cancelTimer}
+            onAddSchedule={openAddSchedule}
+            onDeleteSchedule={deleteSchedule}
+            onRunCommand={runCommand}
+            onUpdateMeta={updateMeta}
+            onDeleteDevice={deleteDevice}
+            onRefresh={refreshDevice}
+          />
+        ) : (
+          <>
+            <View style={styles.flex}>
+              {tab === 'home' ? (
+                <HomeScreen
+                  config={config}
+                  liveDevices={liveDevices}
+                  status={status}
+                  onOpenDiscovery={openDiscovery}
+                  onOpenDevice={(topic) => setDetailTopic(topic)}
+                  onToggleDevice={toggleDeviceOptimistic}
+                  onRunScene={runScene}
+                  onAddScene={() => setSceneModal({ visible: true, scene: null })}
+                  onEditScene={(scene) => setSceneModal({ visible: true, scene })}
+                  onOpenSettings={() => setTab('settings')}
+                />
+              ) : tab === 'automation' ? (
+                <AutomationScreen
+                  config={config}
+                  liveDevices={liveDevices}
+                  onAddScene={() => setSceneModal({ visible: true, scene: null })}
+                  onEditScene={(scene) => setSceneModal({ visible: true, scene })}
+                  onRunScene={runScene}
+                  onDeleteScene={deleteScene}
+                  onAddSchedule={openAddSchedule}
+                  onDeleteSchedule={deleteSchedule}
+                  onToggleSchedule={toggleSchedule}
+                  onAddAutomation={() =>
+                    setAutomationModal({ visible: true, rule: null })
+                  }
+                  onEditAutomation={(rule) =>
+                    setAutomationModal({ visible: true, rule })
+                  }
+                  onDeleteAutomation={deleteAutomation}
+                  onToggleAutomation={toggleAutomation}
+                  onCancelTimer={cancelTimer}
+                />
+              ) : (
+                <SettingsScreen
+                  config={config}
+                  status={status}
+                  error={mqttError}
+                  info={mqttInfo}
+                  onSaveBroker={handleSaveBroker}
+                  onDisconnect={handleDisconnect}
+                  onUpdateHouseName={handleUpdateHouseName}
+                  onShowQr={() => setQrOpen(true)}
+                  onRestoreConfig={handleRestoreConfig}
+                  onResetAll={handleResetAll}
+                />
+              )}
+            </View>
+            <BottomNav
+              active={tab}
+              onChange={(next) => {
+                setTab(next);
+                setDetailTopic(null);
+              }}
+              badge={{
+                automation:
+                  config.timers.length + config.automations.filter((a) => a.enabled).length,
+              }}
+            />
+          </>
+        )}
+
+        {toast ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.toast,
+              toast.tone === 'success'
+                ? styles.toastSuccess
+                : toast.tone === 'error'
+                  ? styles.toastError
+                  : toast.tone === 'warn'
+                    ? styles.toastWarn
+                    : styles.toastInfo,
+            ]}
+          >
+            <Text
+              style={[
+                styles.toastText,
+                toast.tone === 'success'
+                  ? { color: colors.successText }
+                  : toast.tone === 'error'
+                    ? { color: colors.dangerText }
+                    : toast.tone === 'warn'
+                      ? { color: colors.warnText }
+                      : { color: colors.accent },
+              ]}
+            >
+              {toast.message}
             </Text>
           </View>
+        ) : null}
 
-          {mqtt.error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{mqtt.error}</Text>
-            </View>
-          ) : null}
-          {mqtt.info ? (
-            <View style={styles.infoBox}>
-              <Text style={styles.infoText}>{mqtt.info}</Text>
-            </View>
-          ) : null}
+        <DiscoveryModal
+          visible={discoveryOpen}
+          onClose={() => setDiscoveryOpen(false)}
+          status={status}
+          needsAuth={needsAuth}
+          error={mqttError}
+          broker={config.broker}
+          pairedTopics={config.devices.map((d) => d.topic)}
+          onBrokerChange={(broker) => setConfig((prev) => ({ ...prev, broker }))}
+          onConnect={connect}
+          onDiscover={discoverDevices}
+          onPair={handlePair}
+          onOpenAuth={openAuth}
+        />
 
-          <ConnectionCard
-            status={mqtt.status}
-            onConnect={(url, username, password) => void mqtt.connect(url, username, password)}
-            onDisconnect={() => void mqtt.disconnect()}
-          />
+        <AuthModal
+          visible={authOpen}
+          initialUsername={config.broker.username || defaultUsername}
+          loading={status === 'connecting'}
+          error={needsAuth ? mqttError : null}
+          onSubmit={(username, password) => void handleAuthSubmit(username, password)}
+          onClose={() => setAuthOpen(false)}
+        />
 
-          {mqtt.status === 'connected' ? (
-            <>
-              <Card>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.sectionTitle}>Perangkat</Text>
-                  {mqtt.discovering ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
-                  ) : null}
-                </View>
+        <SceneModal
+          visible={sceneModal.visible}
+          scene={sceneModal.scene}
+          devices={config.devices}
+          onClose={() => setSceneModal({ visible: false, scene: null })}
+          onSave={handleSaveScene}
+        />
 
-                <Button
-                  label={mqtt.discovering ? 'Mencari perangkat...' : 'Cari perangkat (3 detik)'}
-                  tone="secondary"
-                  loading={mqtt.discovering}
-                  disabled={mqtt.discovering}
-                  onPress={() => void mqtt.discover()}
-                />
+        <ScheduleModal
+          visible={scheduleModal.visible}
+          initialDeviceTopic={scheduleModal.deviceTopic}
+          devices={config.devices}
+          onClose={() => setScheduleModal({ visible: false })}
+          onSave={saveSchedule}
+        />
 
-                <View style={styles.addRow}>
-                  <Input
-                    value={topic}
-                    onChangeText={setTopic}
-                    placeholder="Topic manual, mis. lampu_ruang"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={() => void handleAdd()}
-                    style={styles.flex}
-                  />
-                  <Button
-                    label="Tambah"
-                    tone="primary"
-                    disabled={!topic.trim()}
-                    onPress={() => void handleAdd()}
-                    style={styles.addButton}
-                  />
-                </View>
+        <AutomationModal
+          visible={automationModal.visible}
+          rule={automationModal.rule}
+          devices={config.devices}
+          onClose={() => setAutomationModal({ visible: false, rule: null })}
+          onSave={saveAutomation}
+        />
 
-                <Text style={styles.hint}>
-                  {'Discovery mencari pesan tasmota/discovery/.../config dan <topic>/connected milik OpenBeken. Kamu juga bisa menambahkan topic perangkat secara manual.'}
-                </Text>
-              </Card>
-
-              {devices.length === 0 ? (
-                <Card>
-                  <Text style={styles.emptyTitle}>Belum ada perangkat</Text>
-                  <Text style={styles.hint}>
-                    Tekan &quot;Cari perangkat&quot; atau tambahkan topic perangkat secara manual di
-                    atas.
-                  </Text>
-                </Card>
-              ) : (
-                devices.map((device) => (
-                  <DeviceCard
-                    key={device.topic}
-                    device={device}
-                    expanded={expanded === device.topic}
-                    onToggle={() =>
-                      setExpanded((current) => (current === device.topic ? null : device.topic))
-                    }
-                    onPower={(channel, on) => void mqtt.setPower(device.topic, channel, on)}
-                    onDimmer={(value) => void mqtt.setDimmer(device.topic, value)}
-                    onChannel={(channel, value) =>
-                      void mqtt.setChannel(device.topic, channel, value)
-                    }
-                    onCommand={(name, payload) => mqtt.runCommand(device.topic, name, payload)}
-                  />
-                ))
-              )}
-            </>
-          ) : null}
-
-          <Text style={styles.footer}>
-            Pakai webhook/broker dengan listener WebSocket (mosquitto: listener 9001, protocol
-            websockets). Untuk HTTPS gunakan wss://.
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <QrModal visible={qrOpen} config={config} onClose={() => setQrOpen(false)} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -188,97 +977,59 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   flex: {
     flex: 1,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  hero: {
-    marginBottom: 18,
-    marginTop: 6,
-  },
-  kicker: {
-    color: colors.accent,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    marginBottom: 6,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 6,
-  },
-  cardHeader: {
-    flexDirection: 'row',
+  loading: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    justifyContent: 'center',
+    gap: 12,
   },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '800',
+  loadingEmoji: {
+    fontSize: 48,
   },
-  addRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
+  loadingText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  addButton: {
-    paddingHorizontal: 16,
+  toast: {
+    position: 'absolute',
+    top: topInset + 8,
+    left: 16,
+    right: 16,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    zIndex: 999,
+    ...shadows.floating,
+    elevation: 20,
   },
-  hint: {
-    color: colors.faint,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 10,
+  toastInfo: {
+    backgroundColor: '#082033',
+    borderColor: colors.accent,
   },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '700',
+  toastSuccess: {
+    backgroundColor: colors.successBg,
+    borderColor: colors.success,
   },
-  errorBox: {
+  toastWarn: {
+    backgroundColor: colors.warnBg,
+    borderColor: colors.warn,
+  },
+  toastError: {
     backgroundColor: colors.dangerBg,
     borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
   },
-  errorText: {
-    color: colors.dangerText,
+  toastText: {
     fontSize: 13,
+    fontWeight: '700',
     lineHeight: 18,
-  },
-  infoBox: {
-    backgroundColor: colors.accentDark,
-    borderColor: colors.accent,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  infoText: {
-    color: colors.accent,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  footer: {
-    color: colors.faint,
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: 'center',
-    marginTop: 4,
   },
 });

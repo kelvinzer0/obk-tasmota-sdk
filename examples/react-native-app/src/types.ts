@@ -1,0 +1,178 @@
+import type { Firmware } from 'obk-tasmota-mqtt';
+
+export const ROOMS = [
+  'Ruang Tamu',
+  'Kamar Tidur',
+  'Dapur',
+  'Kamar Mandi',
+  'Garasi',
+  'Lainnya',
+] as const;
+
+export const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const;
+
+export type DeviceIconKey = 'switch' | 'plug' | 'light' | 'freezer' | 'ac' | 'sensor' | 'tv' | 'other';
+
+export const ICON_OPTIONS: { key: DeviceIconKey; emoji: string; label: string }[] = [
+  { key: 'switch', emoji: '💡', label: 'Saklar' },
+  { key: 'plug', emoji: '🔌', label: 'Stopkontak' },
+  { key: 'light', emoji: '🛋️', label: 'Lampu' },
+  { key: 'freezer', emoji: '❄️', label: 'Pendingin' },
+  { key: 'ac', emoji: '🌬️', label: 'AC' },
+  { key: 'tv', emoji: '📺', label: 'TV' },
+  { key: 'sensor', emoji: '📡', label: 'Sensor' },
+  { key: 'other', emoji: '🏠', label: 'Lainnya' },
+];
+
+export type PowerOnState = '0' | '1' | '2' | '3';
+
+export interface PairedDevice {
+  topic: string;
+  fullTopic?: string;
+  firmware?: Firmware;
+  name: string;
+  room: string;
+  icon: DeviceIconKey;
+  createdAt: number;
+  powerOnState?: PowerOnState;
+  powerCal?: string;
+  voltageCal?: string;
+  currentCal?: string;
+}
+
+export type SceneActionKind = 'ON' | 'OFF' | 'TOGGLE';
+
+export interface SceneAction {
+  /** `*` berarti semua perangkat yang terpasang. */
+  deviceTopic: string;
+  action: SceneActionKind;
+}
+
+export interface Scene {
+  id: string;
+  name: string;
+  emoji: string;
+  actions: SceneAction[];
+}
+
+export interface ScheduleRule {
+  id: string;
+  deviceTopic: string;
+  /** HH:MM 24 jam. */
+  time: string;
+  /** 7 digit 0/1 format Tasmota: SMTWTFS (Minggu..Sabtu). */
+  days: string;
+  action: 'ON' | 'OFF';
+  enabled: boolean;
+  /** true jika rutinitas sudah ditulis ke memori perangkat (Tasmota Timer). */
+  firmwareStored: boolean;
+  firmwareIndex?: number;
+  createdAt: number;
+}
+
+export interface DeviceTimer {
+  id: string;
+  deviceTopic: string;
+  action: 'ON' | 'OFF';
+  minutes: number;
+  endsAt: number;
+}
+
+export type AutomationTrigger =
+  | { type: 'time'; time: string }
+  | { type: 'sunset' }
+  | { type: 'power'; deviceTopic: string; operator: 'above' | 'below'; threshold: number }
+  | { type: 'state'; deviceTopic: string; state: 'ON' | 'OFF' };
+
+export type AutomationAction =
+  | { type: 'device'; deviceTopic: string; action: SceneActionKind }
+  | { type: 'notify'; message: string };
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: AutomationTrigger;
+  action: AutomationAction;
+}
+
+export interface BrokerConfig {
+  mode: 'local' | 'cloud';
+  url: string;
+  username: string;
+  password: string;
+}
+
+export interface EnergyPoint {
+  /** YYYY-MM-DD */
+  date: string;
+  kwh: number;
+}
+
+export interface AppConfig {
+  version: 1;
+  houseName: string;
+  broker: BrokerConfig;
+  devices: PairedDevice[];
+  scenes: Scene[];
+  schedules: ScheduleRule[];
+  timers: DeviceTimer[];
+  automations: AutomationRule[];
+  energyHistory: Record<string, EnergyPoint[]>;
+}
+
+export const makeId = (prefix: string) =>
+  `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+export function defaultConfig(seed: {
+  brokerUrl: string;
+  username: string;
+  password: string;
+}): AppConfig {
+  return {
+    version: 1,
+    houseName: 'Rumah Saya',
+    broker: {
+      mode: 'local',
+      url: seed.brokerUrl,
+      username: seed.username,
+      password: seed.password,
+    },
+    devices: [],
+    scenes: [
+      {
+        id: 'scene_sleep',
+        name: 'Mode Tidur',
+        emoji: '🌙',
+        actions: [{ deviceTopic: '*', action: 'OFF' }],
+      },
+    ],
+    schedules: [],
+    timers: [],
+    automations: [],
+    energyHistory: {},
+  };
+}
+
+export function dateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function inferDeviceIcon(name: string, topic: string): DeviceIconKey {
+  const text = `${name} ${topic}`.toLowerCase();
+  if (/freezer|kulkas|fridge|chiller|pendingin/.test(text)) return 'freezer';
+  if (/\bac\b|air conditioner|pendingin ruang/.test(text)) return 'ac';
+  if (/tv|televisi/.test(text)) return 'tv';
+  if (/sensor|meter|monitor/.test(text)) return 'sensor';
+  if (/plug|stopkontak|colokan|charger/.test(text)) return 'plug';
+  if (/lampu|lamp|light|strip|bulb|teras/.test(text)) return 'light';
+  if (/saklar|switch|relay|kamar|dapur|ruang/.test(text)) return 'switch';
+  return 'plug';
+}
+
+export function iconEmoji(icon: DeviceIconKey): string {
+  return ICON_OPTIONS.find((item) => item.key === icon)?.emoji ?? '🏠';
+}

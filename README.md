@@ -15,8 +15,9 @@ SDK TypeScript untuk mengontrol **OpenBeken** dan **Tasmota** lewat MQTT, di Nod
 ## Prasyarat broker MQTT
 
 - **Node.js**: gunakan broker TCP/TLS, mis. `mqtt://192.168.1.10:1883` atau `mqtts://...`.
-- **Browser / React Native**: wajib WebSocket, mis. `ws://192.168.1.10:9001` atau `wss://...`; aktifkan listener WebSocket di broker (contoh konfigurasi Mosquitto ada di bagian [Browser (Mosquitto)](#browser-mosquitto)).
-- **Broker hanya membuka TCP 1883?** Untuk development bisa pakai bridge yang disediakan repo: `node examples/ws-bridge.mjs` (konfigurasi lewat `.env` root; detail di [README app React Native](examples/react-native-app/README.md)). Bridge meneruskan MQTT over WebSocket ke broker TCP.
+- **Browser / Expo Go**: wajib WebSocket, mis. `ws://192.168.1.10:9001` atau `wss://...`; aktifkan listener WebSocket di broker (contoh konfigurasi Mosquitto ada di bagian [Browser (Mosquitto)](#browser-mosquitto)).
+- **Aplikasi React Native APK/dev build** di `examples/react-native-app` mendukung MQTT TCP langsung (`mqtt://` port 1883 / `mqtts://` 8883) lewat adapter `react-native-tcp-socket` + `mqtt.js`, dengan `ws://`/`wss://` sebagai fallback. Expo Go tetap hanya WebSocket.
+- **Broker hanya membuka TCP 1883?** Untuk development/browser bisa pakai bridge yang disediakan repo: `node examples/ws-bridge.mjs` (konfigurasi lewat `.env` root; detail di [README app React Native](examples/react-native-app/README.md)). Bridge meneruskan MQTT over WebSocket ke broker TCP.
 - SDK tidak membuat/menjalankan broker, tidak menyimpan antrian pesan saat offline, dan tidak mengatur auth/ACL/topics broker — semua itu tetap konfigurasi broker dan perangkat.
 
 Fitur utama:
@@ -98,7 +99,7 @@ OpenBeken). Periksa lisensi keduanya sebelum mendistribusikan secara komersial.
 
 ## Dokumentasi
 - [docs.md](docs.md) — daftar lengkap perintah Tasmota & OpenBeken
-- [examples/react-native-app](examples/react-native-app) — contoh aplikasi React Native (Expo) memakai SDK via WebSocket MQTT; APK release dibangun otomatis oleh workflow [Android APK Example](.github/workflows/android-apk.yml) dan diunggah sebagai artifact `obk-tasmota-example-apk`
+- [examples/react-native-app](examples/react-native-app) — aplikasi Smart Home React Native (Expo): onboarding lokal-first, dashboard, detail perangkat, otomasi, QR/backup, MQTT TCP langsung di APK + fallback WebSocket; APK release dibangun otomatis oleh workflow [Android APK Example](.github/workflows/android-apk.yml) dan diunggah sebagai artifact `obk-tasmota-example-apk`
 
 ## Lisensi
 Proyek ini berlisensi [GPL-3.0](LICENSE).

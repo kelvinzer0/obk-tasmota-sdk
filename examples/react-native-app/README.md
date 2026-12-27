@@ -1,24 +1,58 @@
-# Contoh React Native (Expo) — obk-tasmota-mqtt
+# Rumah Pintar — Smart Home React Native (Expo)
 
-Aplikasi contoh React Native (Expo managed, TypeScript) untuk mengontrol perangkat **Tasmota** dan
-**OpenBeken** lewat MQTT over WebSocket memakai SDK `obk-tasmota-mqtt` di repo ini.
+Aplikasi smart home lokal-first untuk perangkat **OpenBeken** dan **Tasmota**, dibangun dengan
+React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../README.md).
 
-## Fitur demo
+> **Penting — SDK dan aplikasi ini membutuhkan broker MQTT eksternal.** Repo ini bukan broker MQTT.
+> Sebelum aplikasi bisa terhubung, harus ada broker MQTT yang sudah berjalan dan dapat dijangkau
+> perangkat (misalnya Mosquitto, EMQX, atau Aedes), serta perangkat Tasmota/OpenBeken yang
+> tersambung ke broker yang sama. Tanpa broker, aplikasi tidak bisa mengontrol perangkat.
 
-- Form koneksi broker WebSocket (`ws://` / `wss://`, username/password opsional)
-- Deteksi perangkat (`discover()`) lewat `tasmota/discovery/+/config` dan `+/connected`, atau tambah
-  topic manual
-- Toggle relay/power per channel, kontrol dimmer (preset 0–100%), channel OpenBeken (`setChannel`)
-- Konsol perintah manual lewat `d.run()` (validasi katalog + parameter Tasmota)
-- Preview state perangkat secara real-time (`online`, `power`, `channels`, `values`, `sensors`)
+## Fitur utama
 
-## Prasyarat
+- **Onboarding lokal tanpa login wajib** — radar animasi mencari broker MQTT di jaringan lokal
+  (gateway/subnet port `1883`) dan perangkat lewat `tasmota/discovery/+/config` serta
+  `+/connected`. Ada opsi broker cloud/manual. Modal username/password hanya muncul jika broker
+  menolak koneksi anonim.
+- **Pairing 2 langkah** — pilih perangkat hasil discovery berdasarkan topic, lalu isi nama,
+  ruangan, dan ikon, kemudian tekan **Selesai**.
+- **Beranda** — nama rumah, sapaan + jam, cuaca/suhu lokal (fallback tanpa API key), total daya
+  aktif, tab ruangan horizontal, dan kartu perangkat 2 kolom dengan status live
+  (`Nyala • 45W` / `Mati` / `Offline`) serta toggle cepat.
+- **Optimistic UI** — tombol langsung berubah dan mengirim perintah MQTT; jika perangkat tidak
+  mengonfirmasi dalam **3 detik**, status otomatis di-rollback dan toast error ditampilkan.
+- **Detail perangkat** — tombol daya besar dengan perubahan warna + haptic feedback, monitor
+  Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan**, timer hitung mundur, jadwal rutin,
+  serta pengaturan lanjutan di balik ikon gear (Power-On State, kalibrasi `PowerCal`/`VoltageCal`/
+  `CurrentCal`, nama/ruangan, info IP/MAC/firmware/topic/broker).
+- **Otomasi** — skenario Tap-to-Run (mis. “Mode Tidur”), jadwal rutin, timer aktif, dan aturan
+  **JIKA–MAKA** dengan pemicu waktu, sunset (perkiraan pukul 18:00 lokal), ambang daya (di atas /
+  di bawah), atau perubahan status perangkat; aksi berupa kontrol perangkat atau notifikasi in-app.
+- **Saya** — konfigurasi broker MQTT (lokal/cloud, TCP atau WebSocket), QR berbagi akses, backup &
+  pulihkan pengaturan JSON, dan reset data lokal.
+- **Tab bawah 3 menu** — Beranda, Otomasi, Saya.
 
-- Node.js 18+ dan npm
-- [Expo Go](https://expo.dev/go) di HP **atau** emulator Android/iOS
-- Broker MQTT dengan listener **WebSocket** aktif (React Native tidak bisa TCP MQTT langsung)
+## Koneksi MQTT: TCP langsung vs WebSocket
 
-Contoh konfigurasi Mosquitto (`mosquitto.conf`):
+Aplikasi memakai `mqtt.js` + SDK `obk-tasmota-mqtt`. Di build Android (APK/dev build), protokol
+`mqtt://` dan `mqtts://` memakai adapter TCP native (`react-native-tcp-socket`) yang mengirim byte
+MQTT mentah langsung ke port broker (1883/8883) tanpa membutuhkan listener WebSocket di broker.
+Protokol `ws://` / `wss://` tetap didukung sebagai fallback.
+
+| Lingkungan | `mqtt://` / `mqtts://` (TCP langsung) | `ws://` / `wss://` |
+| --- | --- | --- |
+| APK release / development build | ✅ Didukung | ✅ Didukung |
+| Expo Go | ❌ Modul TCP native tidak tersedia | ✅ Didukung |
+
+Karena itu:
+
+- Untuk broker yang **hanya** membuka TCP `1883` (umum pada Mosquitto/router), gunakan **APK dari
+  GitHub Actions** atau development build (`npx expo run:android`), bukan Expo Go.
+- Jika memakai Expo Go, broker harus memiliki listener WebSocket (`ws://IP:9001`), atau jalankan
+  bridge development dari root repo (`node examples/ws-bridge.mjs` dengan `.env` bridge).
+- Aplikasi akan menampilkan pesan yang jelas jika `mqtt://` dicoba di Expo Go.
+
+Contoh listener Mosquitto dengan TCP + WebSocket:
 
 ```conf
 listener 1883
@@ -28,115 +62,140 @@ allow_anonymous false
 password_file /etc/mosquitto/passwd
 ```
 
-Restart Mosquitto lalu pastikan port 9001 bisa diakses dari perangkat/emulator. Untuk emulator
-Android yang broker-nya di komputer yang sama, gunakan `ws://10.0.2.2:9001`; untuk HP fisik pakai
-IP LAN komputer, mis. `ws://192.168.1.10:9001`.
+## Konfigurasi awal (opsional, lewat `.env`)
 
-## Konfigurasi default (opsional, lewat `.env`)
-
-Form koneksi bisa diisi otomatis dari file `.env` di folder app (file ini di-ignore git; contoh di
-`.env.example`):
+Semua pengaturan bisa diisi dari aplikasi. Untuk development, salin `.env.example` menjadi `.env`
+(file `.env` sudah di-ignore git — **jangan commit kredensial asli**):
 
 ```dotenv
+EXPO_PUBLIC_MQTT_URL=mqtt://192.168.1.10:1883
 EXPO_PUBLIC_MQTT_WS_URL=ws://192.168.1.10:9001
-EXPO_PUBLIC_MQTT_USERNAME=user
-EXPO_PUBLIC_MQTT_PASSWORD=rahasia
-EXPO_PUBLIC_DEVICE_TOPICS=saklar1,saklar2
+EXPO_PUBLIC_MQTT_USERNAME=
+EXPO_PUBLIC_MQTT_PASSWORD=
 ```
 
-- `EXPO_PUBLIC_MQTT_WS_URL`, `EXPO_PUBLIC_MQTT_USERNAME`, `EXPO_PUBLIC_MQTT_PASSWORD` mengisi form
-  koneksi.
-- `EXPO_PUBLIC_DEVICE_TOPICS` (pisahkan dengan koma) hanya opsional: jika diisi, topic tersebut
-  langsung ditambahkan setelah tersambung. **Jika tidak diisi**, app otomatis menjalankan
-  `discover()` setelah tersambung — perangkat OpenBeken ditemukan lewat retained `<topic>/connected`
-  dan perangkat Tasmota lewat `tasmota/discovery/+/config`. Tombol **Cari perangkat (3 detik)** juga
-  bisa dipakai kapan saja.
-- Discovery bergantung pada pesan discovery yang di-retain/published perangkat. Jika perangkat tidak
-  mengirim pesan discovery (mis. `<topic>/connected` tidak retained), tambahkan topic-nya manual
-  atau isi `EXPO_PUBLIC_DEVICE_TOPICS`.
-- Variabel `EXPO_PUBLIC_*` di-inline Expo saat bundling; restart Metro (`npm start -- --clear`) setelah
-  mengubah `.env`. Jangan commit kredensial asli.
+- `EXPO_PUBLIC_MQTT_URL` (opsional) mengisi default alamat broker TCP. Kosongkan agar onboarding
+  mencari broker lokal otomatis.
+- `EXPO_PUBLIC_MQTT_WS_URL` dipakai sebagai fallback jika `EXPO_PUBLIC_MQTT_URL` kosong.
+- `EXPO_PUBLIC_MQTT_USERNAME` / `EXPO_PUBLIC_MQTT_PASSWORD` mengisi kredensial awal; modal auth
+  tetap muncul jika broker meminta autentikasi.
+- Variabel `EXPO_PUBLIC_*` di-inline Expo saat bundling; restart Metro dengan `--clear` setelah
+  mengubah `.env`. APK CI tidak membawa `.env`, sehingga tidak ada kredensial broker di repo/artifact.
 
-## Broker hanya TCP 1883? Pakai bridge WebSocket
+## Menjalankan secara lokal
 
-Kalau broker MQTT hanya membuka port TCP 1883 (tanpa listener WebSocket), jalankan bridge dev dari
-root repo — script `examples/ws-bridge.mjs` meneruskan MQTT over WebSocket ke broker TCP:
+Prasyarat: Node.js **22+** (sesuai Expo 58), npm, dan Android Studio/SDK jika ingin build native
+lokal. Dari root repo:
 
 ```bash
-# isi .env di root repo (diabaikan git)
-cat > .env <<'EOF'
-MQTT_URL=mqtt://192.168.80.1:1883
-MQTT_USERNAME=user
-MQTT_PASSWORD=rahasia
-WS_HOST=0.0.0.0
-WS_PORT=9001
-# opsional; defaultnya sama dengan kredensial upstream
-WS_USERNAME=user
-WS_PASSWORD=rahasia
-EOF
-
-node examples/ws-bridge.mjs
-```
-
-Lalu arahkan `EXPO_PUBLIC_MQTT_WS_URL` di app ke `ws://IP_KOMPUTER:9001` (IP LAN komputer yang
-menjalankan bridge, mis. `192.168.80.242`), dan pastikan firewall mengizinkan port 9001. HP/emulator
-harus berada di jaringan yang bisa menjangkau komputer tersebut. Bridge ini untuk development; untuk
-produksi lebih baik aktifkan listener WebSocket langsung di broker.
-
-## Build APK otomatis (GitHub Actions)
-
-Workflow `.github/workflows/android-apk.yml` membangun APK Android secara otomatis di GitHub Actions
-(tidak perlu build Gradle di komputer lokal). Workflow berjalan saat push/PR yang menyentuh app atau
-SDK, dan bisa dipicu manual lewat tab **Actions → Android APK Example → Run workflow**.
-
-- Hasil build diunggah sebagai artifact **`obk-tasmota-example-apk`** berisi
-  `obk-tasmota-example-release.apk`.
-- Download lewat UI Actions, atau dengan GitHub CLI:
-  ```bash
-  gh run download -n obk-tasmota-example-apk
-  ```
-- APK memakai skema release (JS bundle sudah tertanam, tidak butuh Metro) dan ditandatangani debug
-  keystore hasil `expo prebuild` — cocok untuk testing, bukan untuk Play Store.
-- File `.env` tidak ikut di-commit, jadi APK dari CI tidak membawa kredensial broker; isi URL/kredensial
-  broker langsung di form aplikasi.
-
-## Menjalankan
-
-Dari root repo, build SDK terlebih dahulu (SDK di-link lewat `file:../..`):
-
-```bash
-npm install
+npm ci
 npm run build
-```
 
-Lalu jalankan aplikasi:
-
-```bash
 cd examples/react-native-app
 npm install
-npm start
-```
-
-Scan QR code dengan Expo Go, atau tekan `a` (Android) / `i` (iOS). Untuk cek tipe saja:
-
-```bash
 npm run typecheck
 ```
 
-> Entry `package.json` di app memakai dependency `"obk-tasmota-mqtt": "file:../.."` sehingga perubahan
-> di `src/` SDK cukup di-build ulang (`npm run build` di root) lalu reload Metro.
+- **Development build Android (TCP langsung):**
+  ```bash
+  npx expo prebuild --platform android --no-install
+  npx expo run:android
+  ```
+- **Expo Go (hanya WebSocket `ws://` / `wss://`):**
+  ```bash
+  npm start
+  ```
+  lalu scan QR dengan Expo Go.
+- **Cek bundle produksi tanpa Gradle:**
+  ```bash
+  npx expo export --platform android --output-dir /tmp/expo-export-app --clear
+  ```
 
-## Struktur
+Entry `package.json` memakai dependency `"obk-tasmota-mqtt": "file:../.."`, jadi setelah mengubah
+`src/` SDK jalankan `npm run build` di root (script app sudah melakukannya untuk `typecheck`/start).
 
-- `App.tsx` — layar utama: koneksi, discovery, daftar perangkat, auto-attach topic default
-- `src/useTasmotaDevices.ts` — hook state SDK (`TasmotaClient`, `Device`, event `change`, `discover`,
-  `detect`, `run`)
-- `src/defaults.ts` — pembaca `EXPO_PUBLIC_*` dari `.env`
-- `src/components/ConnectionCard.tsx` — form broker & status koneksi
-- `src/components/DeviceCard.tsx` — kartu perangkat: power, dimmer, channel OpenBeken, konsol perintah
-- `src/components/ui.tsx`, `src/theme.ts` — komponen dasar dan palet warna
+## Alur onboarding & data lokal
 
-## Catatan keamanan
+1. Saat pertama buka, aplikasi memuat konfigurasi dari `AsyncStorage` dan otomatis mencoba broker
+   tersimpan (jika ada default `.env`).
+2. Tanpa broker, pengguna dapat membuka Discovery: radar mencari broker lokal, menghubungkan diri
+   (meminta username/password hanya jika broker menolak anonim), lalu memindai perangkat.
+3. Pilih perangkat → isi nama, ruangan, ikon → **Selesai**. Perangkat disimpan lokal dan langsung
+   dipantau statusnya.
+4. Konfigurasi (perangkat, skenario, jadwal, otomasi, riwayat energi, kredensial broker) disimpan
+   hanya di penyimpanan lokal perangkat. Tidak ada backend/akun cloud bawaan.
 
-Kredensial broker yang ditulis di aplikasi mobile bisa dibaca dari perangkat. Untuk produksi, pakai
-akun MQTT dengan ACL terbatas atau lewatkan perintah sensitif melalui backend.
+### Jadwal, timer, energi, dan otomasi
+
+- **Jadwal Tasmota** ditulis ke memori Timer firmware (slot 1–16) lewat SDK jika perangkat
+  mendukung; jadwal tetap berjalan di perangkat meski aplikasi tertutup. Jika penulisan gagal,
+  jadwal disimpan lokal sebagai fallback.
+- **Jadwal OpenBeken** (dan jadwal Tasmota yang gagal ditulis ke firmware) disimpan dan dievaluasi
+  lokal — hanya berjalan saat aplikasi terbuka/tersambung.
+- **Timer hitung mundur** berjalan di aplikasi; eksekusi terjadi selama aplikasi aktif dan broker
+  tersambung.
+- **Energi kWh** memakai nilai `ENERGY` dari firmware bila tersedia (`Status 8` / telemetry). Untuk
+  perangkat yang hanya melaporkan daya (W), aplikasi mengakumulasi kWh lokal tiap 30 detik saat
+  terhubung (riwayat 180 hari).
+- **Sunset** memakai perkiraan pukul **18:00 waktu lokal** (belum memakai API astronomi).
+- **Notifikasi** aturan otomasi berupa toast/notifikasi in-app, bukan push notification sistem.
+
+## Berbagi via QR & backup
+
+- Menu **Saya → Bagikan via QR Code** menampilkan QR berisi JSON konfigurasi lokal: nama rumah,
+  **kredensial broker**, daftar perangkat, skenario, jadwal, dan otomasi.
+- Ponsel lain dapat memindai QR tersebut dengan pemindai QR, lalu menempelkan JSON hasilnya di
+  **Saya → Backup & Pulihkan → Pulihkan Pengaturan**. (Aplikasi menampilkan QR; impor dilakukan dari
+  teks JSON/clipboard.)
+- **Backup JSON** lengkap (termasuk riwayat energi) dapat dilihat, disalin ke clipboard, dan
+  dipulihkan kembali.
+- ⚠️ **Keamanan:** QR dan backup JSON memuat username/password broker dalam teks biasa. Bagikan
+  hanya kepada orang yang dipercaya, dan gunakan akun MQTT dengan ACL terbatas. Untuk produksi,
+  pertimbangkan kredensial per-perangkat atau backend perantara.
+- Kredensial di perangkat dapat dibaca dari penyimpanan aplikasi; jangan gunakan akun broker
+  admin/global. Hapus semua data lokal lewat menu Saya jika perangkat berpindah tangan.
+
+## Build APK otomatis (GitHub Actions)
+
+Workflow `.github/workflows/android-apk.yml` membangun APK Android otomatis di GitHub Actions tanpa
+perlu Gradle/Android SDK di komputer lokal. Workflow dipicu oleh push/PR yang menyentuh app/SDK dan
+dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
+
+- Artifact: **`obk-tasmota-example-apk`** berisi `obk-tasmota-example-release.apk`.
+- Unduh lewat UI Actions atau:
+  ```bash
+  gh run download -n obk-tasmota-example-apk
+  ```
+- APK memakai skema release (JS bundle tertanam, tidak butuh Metro) dan ditandatangani **debug
+  keystore** hasil `expo prebuild` — cocok untuk testing/sideload, **bukan** untuk Play Store.
+  Untuk rilis publik, ganti dengan signing keystore produksi milikmu.
+- Workflow memakai Node 22, JDK 17, Android SDK/NDK yang di-cache, cache npm, dan Gradle build
+  cache agar build berulang lebih cepat.
+- `.env` tidak ikut di-commit sehingga APK CI bersih dari kredensial; isi broker di aplikasi saat
+  pertama kali dijalankan atau gunakan QR/backup.
+
+## Struktur singkat
+
+- `App.tsx` — orkestrasi state (hydrate/save, auto-connect, attach/detach, mesin otomasi & timer,
+  akumulasi energi, optimistic action, toast, modal).
+- `src/useTasmotaDevices.ts` — hook SDK: koneksi MQTT/TCP, attach/detach, optimistic toggle dengan
+  rollback 3 detik, `Status 8` energy refresh, Timer firmware Tasmota.
+- `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
+  lokal (`findLocalBroker`).
+- `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.
+- `src/components/` — `DiscoveryModal`, `AuthModal`, `Radar`, `FormModals`, `DeviceCard`,
+  `BottomNav`, `ui`.
+- `src/storage.ts` — validasi/sanitasi konfigurasi, backup JSON, payload QR.
+- `src/metrics.ts` / `src/types.ts` / `src/format.ts` — pembacaan metrik `ENERGY`, tipe data, format
+  tampilan.
+- `src/defaults.ts` — pembaca `EXPO_PUBLIC_*`.
+
+## Catatan pengujian
+
+- `npm run typecheck` dan `npx expo export --platform android` memastikan TypeScript serta bundle
+  Metro valid.
+- Adapter TCP (`mqttTcp.ts`) sudah diuji di Node terhadap broker Aedes untuk connect, publish, dan
+  subscribe.
+- Build APK native dan uji runtime di perangkat Android nyata (termasuk kompatibilitas modul TCP
+  dengan arsitektur React Native terbaru) diverifikasi lewat workflow GitHub Actions; belum ada
+  emulator/perangkat di lingkungan pengembangan ini.
