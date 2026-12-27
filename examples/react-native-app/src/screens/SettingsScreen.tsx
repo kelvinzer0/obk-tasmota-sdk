@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { colors, radii } from '../theme';
+import {
+  Cloud,
+  Database,
+  Eye,
+  EyeOff,
+  House,
+  QrCode,
+  RadioTower,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import type { AppConfig, BrokerConfig } from '../types';
 import { buildBackupJson, parseImportedConfig } from '../storage';
 import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
@@ -188,38 +199,37 @@ export function SettingsScreen({
         <Text style={styles.pageSubtitle}>Pengaturan rumah, broker MQTT, dan berbagi akses</Text>
       </View>
 
-      <Card>
-        <View style={styles.cardHead}>
-          <View style={styles.houseIcon}>
-            <Text style={styles.houseEmoji}>🏡</Text>
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Nama Rumah</Text>
-            <Text style={styles.cardSub}>Tampil di Beranda dan QR berbagi</Text>
+      <View style={styles.profileBlock}>
+        <View style={styles.iconWrap}>
+          <House size={21} color={colors.text} strokeWidth={2} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.profileLabel}>Nama rumah</Text>
+          <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
+          <View style={styles.inlineForm}>
+            <Input
+              value={houseName}
+              onChangeText={setHouseName}
+              placeholder="Rumah Saya"
+              maxLength={32}
+              style={styles.flex}
+            />
+            <Button
+              label="Simpan"
+              tone="secondary"
+              compact
+              disabled={!houseName.trim() || houseName.trim() === config.houseName}
+              onPress={saveHouseName}
+            />
           </View>
         </View>
-        <View style={styles.inlineForm}>
-          <Input
-            value={houseName}
-            onChangeText={setHouseName}
-            placeholder="Rumah Saya"
-            maxLength={32}
-            style={styles.flex}
-          />
-          <Button
-            label="Simpan"
-            tone="secondary"
-            compact
-            disabled={!houseName.trim() || houseName.trim() === config.houseName}
-            onPress={saveHouseName}
-          />
-        </View>
-      </Card>
+      </View>
 
-      <Card>
+      <Text style={styles.sectionLabel}>KONEKSI BROKER</Text>
+      <Card style={styles.card}>
         <View style={styles.cardHead}>
-          <View style={styles.brokerIcon}>
-            <Text style={styles.cardEmoji}>📡</Text>
+          <View style={styles.iconWrap}>
+            <RadioTower size={20} color={colors.text} strokeWidth={2} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>Broker MQTT</Text>
@@ -229,8 +239,18 @@ export function SettingsScreen({
         </View>
 
         <View style={styles.chipRow}>
-          <Chip label="🏠 Lokal / LAN" active={mode === 'local'} onPress={() => setMode('local')} />
-          <Chip label="☁️ Cloud MQTT" active={mode === 'cloud'} onPress={() => setMode('cloud')} />
+          <Chip
+            label="Lokal / LAN"
+            icon={<House size={14} color={colors.muted} strokeWidth={2} />}
+            active={mode === 'local'}
+            onPress={() => setMode('local')}
+          />
+          <Chip
+            label="Cloud MQTT"
+            icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
+            active={mode === 'cloud'}
+            onPress={() => setMode('cloud')}
+          />
         </View>
 
         <Text style={styles.label}>Alamat broker MQTT</Text>
@@ -268,7 +288,14 @@ export function SettingsScreen({
           editable={status !== 'connecting'}
         />
         <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.showPass}>
-          <Text style={styles.showPassText}>{showPassword ? 'Sembunyikan password' : 'Tampilkan password'}</Text>
+          {showPassword ? (
+            <EyeOff size={15} color={colors.silver} strokeWidth={2} />
+          ) : (
+            <Eye size={15} color={colors.silver} strokeWidth={2} />
+          )}
+          <Text style={styles.showPassText}>
+            {showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+          </Text>
         </Pressable>
 
         {brokerMessage ? (
@@ -305,10 +332,11 @@ export function SettingsScreen({
         </View>
       </Card>
 
-      <Card style={styles.qrCard}>
+      <Text style={styles.sectionLabel}>BERBAGI & CADANGKAN</Text>
+      <Card style={styles.card}>
         <View style={styles.cardHead}>
-          <View style={styles.qrIcon}>
-            <Text style={styles.cardEmoji}>▦</Text>
+          <View style={styles.iconWrap}>
+            <QrCode size={20} color={colors.text} strokeWidth={2} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>Bagikan via QR Code</Text>
@@ -320,18 +348,25 @@ export function SettingsScreen({
           Pindai QR di ponsel lain, lalu tempel JSON hasil pindaian di Backup &amp; Pulihkan untuk
           berbagi akses tanpa login cloud.
         </Text>
+        <View style={styles.qrNotice}>
+          <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
+          <Text style={styles.qrNoticeText}>
+            QR memuat kredensial broker MQTT. Konfirmasi ditampilkan lebih dulu sebelum QR dibuka.
+          </Text>
+        </View>
         <Button
           label="Tampilkan QR Berbagi"
           tone="primary"
+          icon={<QrCode size={17} color={colors.onSilver} strokeWidth={2.4} />}
           onPress={onShowQr}
-          style={{ marginTop: 12 }}
+          style={{ marginTop: spacing.md }}
         />
-      </Card>
 
-      <Card>
+        <View style={styles.divider} />
+
         <View style={styles.cardHead}>
-          <View style={styles.backupIcon}>
-            <Text style={styles.cardEmoji}>💾</Text>
+          <View style={styles.iconWrap}>
+            <Database size={20} color={colors.text} strokeWidth={2} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>Backup & Pulihkan</Text>
@@ -388,19 +423,20 @@ export function SettingsScreen({
         ) : null}
       </Card>
 
-      <Card style={styles.dangerCard}>
-        <Text style={styles.cardTitle}>Zona Berbahaya</Text>
-        <Text style={styles.bodyText}>
+      <View style={styles.dangerSection}>
+        <Text style={styles.dangerTitle}>Zona Berbahaya</Text>
+        <Text style={styles.dangerBody}>
           Menghapus data lokal akan melepas semua perangkat dari aplikasi ini. Firmware perangkat
           tidak diubah.
         </Text>
         <Button
           label="Hapus Semua Data"
           tone="danger"
+          icon={<Trash2 size={16} color={colors.dangerText} strokeWidth={2.1} />}
           onPress={resetAll}
-          style={{ marginTop: 12 }}
+          style={{ marginTop: spacing.md }}
         />
-      </Card>
+      </View>
 
       <Text style={styles.footer}>
         obk-tasmota-mqtt • Smart Home lokal-first{'\n'}
@@ -415,137 +451,135 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 20,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
   },
   header: {
-    marginBottom: 14,
+    marginBottom: spacing.lg,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '900',
+    fontSize: 27,
+    fontWeight: '800',
     letterSpacing: -0.5,
   },
   pageSubtitle: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 4,
   },
-  cardHead: {
+  profileBlock: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
-  houseIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.accentDark,
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brokerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.successBg,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.purpleBg,
-    borderWidth: 1,
-    borderColor: 'rgba(167, 139, 250, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backupIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.warnBg,
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  houseEmoji: {
-    fontSize: 21,
-  },
-  cardEmoji: {
-    fontSize: 20,
+  profileLabel: {
     color: colors.text,
-  },
-  cardTitle: {
-    color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
   },
-  cardSub: {
+  profileHint: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 17,
     marginTop: 2,
   },
   inlineForm: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  sectionLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: spacing.sm,
+    marginLeft: 2,
+  },
+  card: {
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.input,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  cardSub: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
     marginBottom: 2,
   },
   label: {
     color: colors.muted,
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 14,
-    marginBottom: 6,
+    marginTop: spacing.lg,
+    marginBottom: 7,
   },
   fieldHint: {
-    color: colors.faint,
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 6,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.sm,
   },
   showPass: {
     alignSelf: 'flex-start',
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: spacing.sm,
   },
   showPassText: {
-    color: colors.accent,
-    fontSize: 11,
+    color: colors.silver,
+    fontSize: 12,
     fontWeight: '700',
   },
   messageBox: {
-    borderRadius: 12,
+    borderRadius: radii.input,
     borderWidth: 1,
-    padding: 10,
-    marginTop: 10,
+    padding: spacing.md,
+    marginTop: spacing.md,
   },
   messageOk: {
     backgroundColor: colors.successBg,
-    borderColor: 'rgba(34, 197, 94, 0.5)',
+    borderColor: colors.successBorder,
   },
   messageErr: {
     backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
+    borderColor: colors.dangerBorder,
   },
   messageText: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
   },
   messageTextOk: {
     color: colors.successText,
@@ -555,44 +589,76 @@ const styles = StyleSheet.create({
   },
   infoText: {
     color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 8,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.sm,
   },
   buttonRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: spacing.sm,
+    marginTop: spacing.md,
     flexWrap: 'wrap',
-  },
-  qrCard: {
-    borderColor: 'rgba(167, 139, 250, 0.35)',
   },
   bodyText: {
     color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  qrNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.warnBg,
+    borderColor: colors.warnBorder,
+    borderWidth: 1,
+    borderRadius: radii.input,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  qrNoticeText: {
+    color: colors.warnText,
     fontSize: 12,
     lineHeight: 18,
+    flex: 1,
+    fontWeight: '600',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xl,
   },
   jsonBox: {
     minHeight: 150,
-    marginTop: 10,
-    fontSize: 11,
+    marginTop: spacing.md,
+    fontSize: 12,
     textAlignVertical: 'top',
   },
   jsonInput: {
     minHeight: 110,
-    fontSize: 11,
+    fontSize: 12,
     textAlignVertical: 'top',
   },
-  dangerCard: {
-    borderColor: 'rgba(248, 113, 113, 0.35)',
+  dangerSection: {
+    marginTop: spacing.xs,
+    marginBottom: spacing.xl,
+  },
+  dangerTitle: {
+    color: colors.dangerText,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  dangerBody: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: spacing.xs,
   },
   footer: {
-    color: colors.faint,
-    fontSize: 11,
-    lineHeight: 17,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 10,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
   },
 });

@@ -109,9 +109,13 @@ export function timeGreeting(date = new Date()): string {
   return 'Selamat malam';
 }
 
-export function localWeatherSummary(tempC?: number): { icon: string; label: string; temp: string } {
+export function localWeatherSummary(tempC?: number): {
+  icon: 'sun' | 'moon';
+  label: string;
+  temp: string;
+} {
   const hour = new Date().getHours();
-  const icon = hour >= 6 && hour < 18 ? '☀️' : '🌙';
+  const icon = hour >= 6 && hour < 18 ? 'sun' : 'moon';
   const label = hour >= 6 && hour < 18 ? 'Cerah berawan' : 'Malam cerah';
   const temp = tempC !== undefined ? `${Math.round(tempC)}°C` : '28°C';
   return { icon, label, temp };

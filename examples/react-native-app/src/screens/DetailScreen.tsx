@@ -9,7 +9,23 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, radii, shadows } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  Gauge,
+  Plug,
+  Plus,
+  Power,
+  Settings,
+  Timer,
+  Trash2,
+  Zap,
+} from 'lucide-react-native';
+import { colors, radii, shadows, silverGradient, spacing } from '../theme';
 import {
   WEEKDAY_LABELS,
   type AppConfig,
@@ -130,6 +146,7 @@ export function DetailScreen({
   onDeleteDevice: (topic: string) => void;
   onRefresh: (topic: string) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const now = useNow(1000);
   const [channel, setChannel] = useState(1);
   const [chartMode, setChartMode] = useState<'daily' | 'monthly'>('daily');
@@ -311,7 +328,10 @@ export function DetailScreen({
   return (
     <ScrollView
       style={styles.flex}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
@@ -321,7 +341,7 @@ export function DetailScreen({
           accessibilityLabel="Kembali"
           style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
         >
-          <Text style={styles.backText}>‹</Text>
+          <ChevronLeft size={22} color={colors.text} strokeWidth={2.2} />
         </Pressable>
         <View style={styles.flex}>
           <Text style={styles.title} numberOfLines={1}>
@@ -359,10 +379,23 @@ export function DetailScreen({
             ]}
           >
             <View style={[styles.powerCircle, isOn && !offline && styles.powerCircleOn]}>
+              {isOn && !offline ? (
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={silverGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              ) : null}
               {pending ? (
-                <ActivityIndicator color={isOn ? '#04121f' : colors.accent} size="large" />
+                <ActivityIndicator color={isOn && !offline ? colors.onSilver : colors.silver} size="large" />
               ) : (
-                <Text style={[styles.powerIcon, isOn && !offline && styles.powerIconOn]}>⏻</Text>
+                <Power
+                  size={58}
+                  color={isOn && !offline ? colors.onSilver : colors.muted}
+                  strokeWidth={1.8}
+                />
               )}
             </View>
           </Pressable>
@@ -404,7 +437,7 @@ export function DetailScreen({
         </View>
         <View style={styles.metricGrid}>
           <View style={styles.metricTile}>
-            <Text style={styles.metricEmoji}>⚡</Text>
+            <Zap size={18} color={colors.muted} strokeWidth={2} />
             <Text style={styles.metricValue}>
               {metrics.hasVoltage ? Math.round(metrics.voltageV) : '--'}
               <Text style={styles.metricUnit}> V</Text>
@@ -412,7 +445,7 @@ export function DetailScreen({
             <Text style={styles.metricLabel}>Tegangan</Text>
           </View>
           <View style={styles.metricTile}>
-            <Text style={styles.metricEmoji}>🔌</Text>
+            <Plug size={18} color={colors.muted} strokeWidth={2} />
             <Text style={styles.metricValue}>
               {metrics.hasCurrent ? metrics.currentA.toFixed(2) : '--'}
               <Text style={styles.metricUnit}> A</Text>
@@ -420,7 +453,7 @@ export function DetailScreen({
             <Text style={styles.metricLabel}>Arus</Text>
           </View>
           <View style={[styles.metricTile, styles.metricTileAccent]}>
-            <Text style={styles.metricEmoji}>🌡️</Text>
+            <Gauge size={18} color={colors.text} strokeWidth={2} />
             <Text style={styles.metricValue}>
               {metrics.hasPower ? Math.round(metrics.powerW) : '--'}
               <Text style={styles.metricUnit}> W</Text>
@@ -468,7 +501,10 @@ export function DetailScreen({
 
       <Card>
         <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>⏱ Timer Hitung Mundur</Text>
+          <View style={styles.cardTitleRow}>
+            <Timer size={18} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.cardTitle}>Timer Hitung Mundur</Text>
+          </View>
           <Pill label={activeTimer ? 'Aktif' : 'Siap'} tone={activeTimer ? 'accent' : 'neutral'} />
         </View>
         {activeTimer ? (
@@ -536,8 +572,17 @@ export function DetailScreen({
 
       <Card>
         <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>📅 Jadwal Rutin</Text>
-          <Button label="+ Tambah" tone="secondary" compact onPress={() => onAddSchedule(meta.topic)} />
+          <View style={styles.cardTitleRow}>
+            <Calendar size={18} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.cardTitle}>Jadwal Rutin</Text>
+          </View>
+          <Button
+            label="Tambah"
+            tone="secondary"
+            compact
+            icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+            onPress={() => onAddSchedule(meta.topic)}
+          />
         </View>
         {deviceSchedules.length === 0 ? (
           <Text style={styles.bodyText}>
@@ -564,13 +609,15 @@ export function DetailScreen({
                 </View>
               </View>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Hapus jadwal"
                 onPress={() => {
                   void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
                   onDeleteSchedule(schedule.id);
                 }}
                 style={styles.deleteButton}
               >
-                <Text style={styles.deleteText}>✕</Text>
+                <Trash2 size={15} color={colors.dangerText} strokeWidth={2.1} />
               </Pressable>
             </View>
           ))
@@ -584,7 +631,7 @@ export function DetailScreen({
           style={styles.advancedHead}
         >
           <View style={styles.gearWrap}>
-            <Text style={styles.gear}>⚙️</Text>
+            <Settings size={19} color={colors.text} strokeWidth={2} />
           </View>
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>Pengaturan Lanjutan</Text>
@@ -592,7 +639,11 @@ export function DetailScreen({
               Power-On State, kalibrasi daya, dan info IP/MQTT
             </Text>
           </View>
-          <Text style={styles.chevron}>{showAdvanced ? '⌃' : '⌄'}</Text>
+          {showAdvanced ? (
+            <ChevronUp size={20} color={colors.muted} strokeWidth={2.2} />
+          ) : (
+            <ChevronDown size={20} color={colors.muted} strokeWidth={2.2} />
+          )}
         </Pressable>
 
         {showAdvanced ? (
@@ -744,51 +795,45 @@ const styles = StyleSheet.create({
   backButton: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: {
-    color: colors.text,
-    fontSize: 30,
-    fontWeight: '500',
-    marginTop: -4,
-  },
   title: {
     color: colors.text,
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 21,
+    fontWeight: '800',
     letterSpacing: -0.3,
   },
   subtitle: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 3,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 9,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
   },
   statusPillOnline: {
     backgroundColor: colors.successBg,
-    borderColor: 'rgba(34, 197, 94, 0.35)',
+    borderColor: colors.successBorder,
   },
   statusPillOffline: {
     backgroundColor: colors.dangerBg,
-    borderColor: 'rgba(248, 113, 113, 0.35)',
+    borderColor: colors.dangerBorder,
   },
   statusDot: {
     width: 6,
     height: 6,
-    borderRadius: 999,
+    borderRadius: radii.pill,
   },
   dotOnline: {
     backgroundColor: colors.success,
@@ -797,17 +842,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.danger,
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   hero: {
     backgroundColor: colors.surface,
-    borderRadius: radii.xl,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    marginBottom: 14,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
     ...shadows.card,
   },
   powerArea: {
@@ -816,64 +861,58 @@ const styles = StyleSheet.create({
   powerHalo: {
     width: 188,
     height: 188,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(139, 155, 180, 0.07)',
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
   },
   powerHaloOn: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: 'rgba(56, 189, 248, 0.35)',
+    backgroundColor: colors.silverSoft,
+    borderColor: colors.silverBorder,
   },
   powerCircle: {
     width: 142,
     height: 142,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 2,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    overflow: 'hidden',
+    shadowColor: '#000000',
     shadowOpacity: 0.4,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
   },
   powerCircleOn: {
-    backgroundColor: colors.accent,
-    borderColor: '#bae6fd',
-    shadowColor: colors.accent,
-    shadowOpacity: 0.55,
-  },
-  powerIcon: {
-    color: colors.muted,
-    fontSize: 54,
-  },
-  powerIconOn: {
-    color: '#04121f',
+    borderColor: colors.silver,
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
   },
   powerState: {
     color: colors.muted,
     fontSize: 18,
-    fontWeight: '900',
-    marginTop: 16,
+    fontWeight: '800',
+    marginTop: spacing.lg,
   },
   powerStateOn: {
-    color: colors.accent,
+    color: colors.text,
   },
   powerHint: {
-    color: colors.faint,
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
     marginTop: 4,
   },
   channelRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: spacing.sm,
+    marginTop: spacing.md,
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
@@ -881,96 +920,100 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 10,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
   },
   cardTitle: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
   },
   metricGrid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   metricTile: {
     flex: 1,
     backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.md,
+    borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 10,
+    padding: spacing.md,
     alignItems: 'center',
   },
   metricTileAccent: {
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    backgroundColor: 'rgba(8, 47, 73, 0.7)',
-  },
-  metricEmoji: {
-    fontSize: 17,
-    marginBottom: 4,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceHigher,
   },
   metricValue: {
     color: colors.text,
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '800',
+    marginTop: spacing.xs,
   },
   metricUnit: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   metricLabel: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
-    marginTop: 3,
+    marginTop: 4,
   },
   chartHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 16,
+    gap: spacing.sm,
+    marginTop: spacing.lg,
   },
   chartTitle: {
     color: colors.text,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
   },
   chartSub: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 17,
     marginTop: 2,
   },
   chartToggle: {
     flexDirection: 'row',
     backgroundColor: colors.inputBg,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 3,
   },
   chartToggleBtn: {
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   chartToggleActive: {
-    backgroundColor: colors.accentDark,
+    backgroundColor: colors.surfaceHigher,
   },
   chartToggleText: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   chartToggleTextActive: {
-    color: colors.accent,
+    color: colors.text,
   },
   chart: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: spacing.md,
     height: 146,
     gap: 6,
   },
@@ -988,74 +1031,74 @@ const styles = StyleSheet.create({
   barFill: {
     width: '66%',
     minHeight: 4,
-    borderRadius: 6,
-    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    backgroundColor: colors.silver,
   },
   barFillMonthly: {
-    backgroundColor: colors.purple,
+    backgroundColor: colors.silverDark,
   },
   barEmpty: {
     width: '66%',
     height: 4,
-    borderRadius: 6,
+    borderRadius: radii.sm,
     backgroundColor: colors.surfaceHigher,
   },
   barValue: {
     color: colors.muted,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 4,
   },
   barLabel: {
-    color: colors.faint,
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 1,
   },
   chartHint: {
-    color: colors.faint,
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 10,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: spacing.md,
   },
   bodyText: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 20,
   },
   timerActive: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.accentDark,
-    borderRadius: radii.md,
+    gap: spacing.md,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.input,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    padding: 12,
-    marginBottom: 10,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
   },
   timerCountdown: {
-    color: colors.accent,
+    color: colors.silver,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   timerSub: {
-    color: colors.text,
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 12,
     marginTop: 2,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 7,
-    marginTop: 10,
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   timerFormRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   timerInput: {
     width: 86,
@@ -1068,40 +1111,41 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.dangerText,
     fontSize: 12,
-    marginTop: 8,
+    marginTop: spacing.sm,
   },
   scheduleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.md,
+    borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 10,
-    marginBottom: 8,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
   },
   scheduleTimeBox: {
     width: 58,
     alignItems: 'center',
     borderRightWidth: 1,
     borderRightColor: colors.border,
-    paddingRight: 8,
+    paddingRight: spacing.sm,
   },
   scheduleTime: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '800',
   },
   scheduleAction: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
   },
   scheduleDesc: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '600',
   },
   pillRow: {
@@ -1111,83 +1155,72 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   deleteButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 999,
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
     backgroundColor: colors.dangerBg,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deleteText: {
-    color: colors.dangerText,
-    fontSize: 12,
-    fontWeight: '800',
-  },
   advancedCard: {
-    paddingBottom: 12,
+    paddingBottom: spacing.md,
   },
   advancedHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.md,
   },
   gearWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: radii.input,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gear: {
-    fontSize: 17,
-  },
-  chevron: {
-    color: colors.muted,
-    fontSize: 20,
-    fontWeight: '800',
-  },
   advancedBody: {
-    marginTop: 14,
+    marginTop: spacing.lg,
   },
   advLabel: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   advHint: {
     color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.xs,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
-    marginVertical: 14,
+    marginVertical: spacing.lg,
   },
   calRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 6,
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   miniLabel: {
-    color: colors.faint,
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 7,
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(34, 49, 77, 0.55)',
+    borderBottomColor: colors.border,
   },
   infoLabel: {
     color: colors.muted,
@@ -1196,6 +1229,7 @@ const styles = StyleSheet.create({
   infoValue: {
     color: colors.text,
     fontSize: 12,
+    lineHeight: 18,
     fontWeight: '600',
     flex: 1,
     textAlign: 'right',

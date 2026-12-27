@@ -11,8 +11,9 @@ expo-env.d.ts
 .metro-health-check*
 
 # Generated native folders (Expo prebuild / managed workflow)
-/android
+/android/
 /ios
+!/android/app/build.gradle
 
 # Native build artifacts & signing secrets
 .gradle/

@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  SafeAreaView,
-  StatusBar as RNStatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
+import { House } from 'lucide-react-native';
 import { defaultBrokerUrl, defaultPassword, defaultUsername } from './src/defaults';
 import {
   clearConfigStorage,
@@ -29,7 +23,7 @@ import {
 } from './src/types';
 import { devicePowerState, getDeviceMetrics } from './src/metrics';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
-import { BottomNav, type TabKey } from './src/components/BottomNav';
+import { TabBar, type TabKey } from './src/components/TabBar';
 import { AuthModal } from './src/components/AuthModal';
 import { DiscoveryModal } from './src/components/DiscoveryModal';
 import {
@@ -52,9 +46,16 @@ const seed = {
 
 type ToastTone = 'info' | 'success' | 'warn' | 'error';
 
-const topInset = Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 24 : 0;
-
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppShell />
+    </SafeAreaProvider>
+  );
+}
+
+function AppShell() {
+  const insets = useSafeAreaInsets();
   const [config, setConfig] = useState<AppConfig>(() => defaultConfig(seed));
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<TabKey>('home');
@@ -265,7 +266,7 @@ export default function App() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => undefined,
       );
-      showToast(`${scene.emoji} ${scene.name} dijalankan`, 'success');
+      showToast(`${scene.name} dijalankan`, 'success');
       void Promise.all(tasks);
     },
     [applyDeviceAction, showToast],
@@ -274,11 +275,11 @@ export default function App() {
   const runAutomationRule = useCallback(
     (rule: AutomationRule) => {
       if (rule.action.type === 'notify') {
-        showToast(`🔔 ${rule.action.message}`, 'info');
+        showToast(rule.action.message, 'info');
         return;
       }
       void applyDeviceAction(rule.action.deviceTopic, rule.action.action, 1).then((ok) => {
-        if (ok) showToast(`⚡ ${rule.name} dijalankan`, 'success');
+        if (ok) showToast(`${rule.name} dijalankan`, 'success');
         else showToast(`Otomasi “${rule.name}” gagal dijalankan`, 'warn');
       });
     },
@@ -357,7 +358,7 @@ export default function App() {
         const name =
           configRef.current.devices.find((d) => d.topic === schedule.deviceTopic)?.name ??
           schedule.deviceTopic;
-        if (ok) showToast(`📅 ${schedule.time} • ${name} ${schedule.action === 'ON' ? 'nyala' : 'mati'}`, 'success');
+        if (ok) showToast(`${schedule.time} • ${name} ${schedule.action === 'ON' ? 'nyala' : 'mati'}`, 'success');
         else showToast(`Jadwal ${schedule.time} gagal dijalankan untuk ${name}`, 'warn');
       });
     }
@@ -400,8 +401,8 @@ export default function App() {
             timer.deviceTopic;
           showToast(
             ok
-              ? `⏱ Timer selesai: ${name} ${timer.action === 'ON' ? 'dinyalakan' : 'dimatikan'}`
-              : `⏱ Timer selesai, tetapi ${name} gagal dikontrol`,
+              ? `Timer selesai: ${name} ${timer.action === 'ON' ? 'dinyalakan' : 'dimatikan'}`
+              : `Timer selesai, tetapi ${name} gagal dikontrol`,
             ok ? 'success' : 'warn',
           );
         });
@@ -792,13 +793,13 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <View style={styles.safe}>
       <StatusBar style="light" />
-      <View style={[styles.root, { paddingTop: topInset }]}>
+      <View style={[styles.root, { paddingTop: insets.top }]}>
         {!hydrated ? (
           <View style={styles.loading}>
-            <Text style={styles.loadingEmoji}>🏡</Text>
-            <ActivityIndicator color={colors.accent} size="large" />
+            <House size={46} color={colors.silver} strokeWidth={1.6} />
+            <ActivityIndicator color={colors.silver} size="large" />
             <Text style={styles.loadingText}>Menyiapkan rumahmu...</Text>
           </View>
         ) : detailMeta && detailTopic ? (
@@ -873,7 +874,7 @@ export default function App() {
                 />
               )}
             </View>
-            <BottomNav
+            <TabBar
               active={tab}
               onChange={(next) => {
                 setTab(next);
@@ -892,6 +893,7 @@ export default function App() {
             pointerEvents="none"
             style={[
               styles.toast,
+              { top: insets.top + 8 },
               toast.tone === 'success'
                 ? styles.toastSuccess
                 : toast.tone === 'error'
@@ -910,7 +912,7 @@ export default function App() {
                     ? { color: colors.dangerText }
                     : toast.tone === 'warn'
                       ? { color: colors.warnText }
-                      : { color: colors.accent },
+                      : { color: colors.text },
               ]}
             >
               {toast.message}
@@ -968,7 +970,7 @@ export default function App() {
 
         <QrModal visible={qrOpen} config={config} onClose={() => setQrOpen(false)} />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -990,30 +992,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
-  loadingEmoji: {
-    fontSize: 48,
-  },
   loadingText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   toast: {
     position: 'absolute',
-    top: topInset + 8,
     left: 16,
     right: 16,
-    borderRadius: radii.md,
+    borderRadius: radii.input,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
     zIndex: 999,
     ...shadows.floating,
     elevation: 20,
   },
   toastInfo: {
-    backgroundColor: '#082033',
-    borderColor: colors.accent,
+    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.borderStrong,
   },
   toastSuccess: {
     backgroundColor: colors.successBg,

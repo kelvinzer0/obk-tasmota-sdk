@@ -4,18 +4,16 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, radii, shadows } from '../theme';
-
-export const topInset = Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 24 : 0;
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { X } from 'lucide-react-native';
+import { colors, radii, shadows, spacing } from '../theme';
 
 export function ModalHeader({
   title,
@@ -42,7 +40,7 @@ export function ModalHeader({
           onPress={onClose}
           style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.6 }]}
         >
-          <Text style={styles.closeText}>✕</Text>
+          <X size={18} color={colors.text} strokeWidth={2.2} />
         </Pressable>
       ) : null}
     </View>
@@ -68,9 +66,17 @@ export function FullScreenModal({
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
+  const insets = useSafeAreaInsets();
+  const bottomSafe = Math.max(insets.bottom, spacing.lg);
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <SafeAreaView style={[styles.safe, { paddingTop: topInset }]}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <View style={[styles.safe, { paddingTop: insets.top }]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.flex}
@@ -81,18 +87,33 @@ export function FullScreenModal({
           {scroll ? (
             <ScrollView
               style={styles.flex}
-              contentContainerStyle={[styles.modalContent, contentStyle]}
+              contentContainerStyle={[
+                styles.modalContent,
+                contentStyle,
+                !footer && { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.xl) },
+              ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
               {children}
             </ScrollView>
           ) : (
-            <View style={[styles.flex, styles.modalContent, contentStyle]}>{children}</View>
+            <View
+              style={[
+                styles.flex,
+                styles.modalContent,
+                contentStyle,
+                !footer && { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.xl) },
+              ]}
+            >
+              {children}
+            </View>
           )}
-          {footer ? <View style={styles.modalFooter}>{footer}</View> : null}
+          {footer ? (
+            <View style={[styles.modalFooter, { paddingBottom: bottomSafe }]}>{footer}</View>
+          ) : null}
         </KeyboardAvoidingView>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
@@ -112,6 +133,7 @@ export function CenterModal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   return (
     <Modal
       visible={visible}
@@ -119,10 +141,17 @@ export function CenterModal({
       transparent
       onRequestClose={onClose}
       statusBarTranslucent
+      navigationBarTranslucent
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.centerBackdrop}
+        style={[
+          styles.centerBackdrop,
+          {
+            paddingTop: Math.max(insets.top + spacing.md, spacing.xl),
+            paddingBottom: Math.max(insets.bottom + spacing.md, spacing.xl),
+          },
+        ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.centerCard}>
@@ -134,7 +163,9 @@ export function CenterModal({
             <ModalHeader title={title} subtitle={subtitle} onClose={onClose} />
             {children}
           </ScrollView>
-          {footer ? <View style={styles.centerFooter}>{footer}</View> : null}
+          {footer ? (
+            <View style={[styles.centerFooter, { paddingBottom: spacing.xl }]}>{footer}</View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -142,19 +173,19 @@ export function CenterModal({
 }
 
 export function EmptyHint({
-  emoji,
+  icon,
   title,
   body,
   action,
 }: {
-  emoji: string;
+  icon?: ReactNode;
   title: string;
   body: string;
   action?: ReactNode;
 }) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyEmoji}>{emoji}</Text>
+      {icon ? <View style={styles.emptyIconWrap}>{icon}</View> : null}
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
@@ -171,54 +202,48 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalTop: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.sm,
   },
   modalHeaderText: {
     flex: 1,
   },
   modalTitle: {
     color: colors.text,
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '800',
     letterSpacing: -0.3,
   },
   modalSubtitle: {
     color: colors.muted,
     fontSize: 13,
-    marginTop: 3,
-    lineHeight: 18,
+    marginTop: 4,
+    lineHeight: 19,
   },
   closeButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 999,
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderColor: colors.border,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '800',
-  },
   modalContent: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 28,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
   },
   modalFooter: {
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 16,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.bg,
@@ -227,48 +252,55 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.overlay,
     justifyContent: 'center',
-    padding: 20,
+    paddingHorizontal: spacing.lg,
   },
   centerCard: {
     backgroundColor: colors.surface,
-    borderRadius: radii.xl,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    maxHeight: '86%',
+    maxHeight: '88%',
     overflow: 'hidden',
     ...shadows.floating,
   },
   centerContent: {
-    padding: 20,
-    paddingBottom: 8,
+    padding: spacing.xl,
+    paddingBottom: spacing.sm,
   },
   centerFooter: {
-    padding: 20,
-    paddingTop: 10,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
   },
   empty: {
     alignItems: 'center',
-    paddingVertical: 28,
-    paddingHorizontal: 20,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
-  emptyEmoji: {
-    fontSize: 42,
-    marginBottom: 12,
+  emptyIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
   emptyTitle: {
     color: colors.text,
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
     textAlign: 'center',
   },
   emptyBody: {
     color: colors.muted,
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 20,
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: spacing.sm,
   },
   emptyAction: {
-    marginTop: 16,
+    marginTop: spacing.lg,
   },
 });

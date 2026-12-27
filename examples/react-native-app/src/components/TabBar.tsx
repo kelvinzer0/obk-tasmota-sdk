@@ -1,0 +1,119 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { House, Timer, User, type LucideIcon } from 'lucide-react-native';
+import { colors, radii, shadows, spacing } from '../theme';
+
+export type TabKey = 'home' | 'automation' | 'settings';
+
+const TABS: { key: TabKey; label: string; Icon: LucideIcon }[] = [
+  { key: 'home', label: 'Beranda', Icon: House },
+  { key: 'automation', label: 'Otomasi', Icon: Timer },
+  { key: 'settings', label: 'Saya', Icon: User },
+];
+
+export function TabBar({
+  active,
+  onChange,
+  badge,
+}: {
+  active: TabKey;
+  onChange: (tab: TabKey) => void;
+  badge?: Partial<Record<TabKey, number>>;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+      <View style={styles.bar}>
+        {TABS.map(({ key, label, Icon }) => {
+          const selected = active === key;
+          const count = badge?.[key] ?? 0;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(key)}
+              style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
+            >
+              <View style={[styles.iconWrap, selected && styles.iconWrapActive]}>
+                <Icon
+                  size={21}
+                  color={selected ? colors.text : colors.muted}
+                  strokeWidth={selected ? 2.4 : 1.9}
+                />
+                {count > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{count > 9 ? '9+' : count}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={[styles.label, selected && styles.labelActive]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.bg,
+  },
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    ...shadows.floating,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 5,
+    gap: 4,
+  },
+  iconWrap: {
+    width: 48,
+    height: 32,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: colors.surfaceHigher,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  label: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  labelActive: {
+    color: colors.text,
+  },
+  badge: {
+    position: 'absolute',
+    top: -3,
+    right: 2,
+    minWidth: 17,
+    height: 17,
+    borderRadius: radii.pill,
+    backgroundColor: colors.silver,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: colors.onSilver,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+});

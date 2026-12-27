@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { RadioTower } from 'lucide-react-native';
+import { colors, radii } from '../theme';
 
 export function Radar({
   active = true,
@@ -103,7 +104,7 @@ export function Radar({
         </Animated.View>
 
         <View style={styles.centerDot}>
-          <Text style={styles.centerEmoji}>📡</Text>
+          <RadioTower size={27} color={colors.text} strokeWidth={1.9} />
         </View>
         {active ? (
           <>
@@ -127,27 +128,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    backgroundColor: 'rgba(8, 47, 73, 0.35)',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.25)',
+    borderColor: colors.border,
   },
   ring: {
     position: 'absolute',
     borderWidth: 1,
   },
   pulseRing: {
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(56, 189, 248, 0.07)',
+    borderColor: colors.silver,
+    backgroundColor: 'rgba(201, 205, 210, 0.06)',
   },
   midRing: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.28)',
+    borderColor: 'rgba(201, 205, 210, 0.14)',
   },
   innerRing: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.42)',
+    borderColor: 'rgba(201, 205, 210, 0.24)',
   },
   sweepWrap: {
     position: 'absolute',
@@ -157,34 +158,31 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: 2,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.silver,
     opacity: 0.85,
   },
   sweepGlow: {
     position: 'absolute',
     width: 28,
     height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(56, 189, 248, 0.25)',
+    borderRadius: radii.sm,
+    backgroundColor: 'rgba(201, 205, 210, 0.18)',
   },
   centerDot: {
     width: 58,
     height: 58,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentDark,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: colors.accent,
-  },
-  centerEmoji: {
-    fontSize: 26,
+    borderColor: colors.silver,
   },
   blip: {
     position: 'absolute',
     width: 9,
     height: 9,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     backgroundColor: colors.success,
     shadowColor: colors.success,
     shadowOpacity: 0.9,

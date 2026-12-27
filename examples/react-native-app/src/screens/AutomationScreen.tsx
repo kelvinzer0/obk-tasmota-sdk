@@ -1,9 +1,21 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radii } from '../theme';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Calendar,
+  Clapperboard,
+  Pencil,
+  Play,
+  Plus,
+  Timer,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import type { AppConfig, AutomationRule, ScheduleRule, Scene } from '../types';
 import { describeAutomation, describeScene, describeSchedule, formatCountdown, nameForTopic } from '../format';
 import type { DeviceView } from '../useTasmotaDevices';
 import { Button, Card, Pill, ToggleSwitch } from '../components/ui';
+import { SceneGlyph } from '../icons';
 import { useNow } from '../useNow';
 
 export function AutomationScreen({
@@ -79,10 +91,9 @@ export function AutomationScreen({
           onValueChange={() => onToggleSchedule(schedule.id)}
         />
       ) : null}
-      <Button
-        label="Hapus"
-        tone="danger"
-        compact
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Hapus jadwal"
         onPress={() =>
           confirmDelete(
             'Hapus jadwal?',
@@ -90,7 +101,10 @@ export function AutomationScreen({
             () => onDeleteSchedule(schedule.id),
           )
         }
-      />
+        style={({ pressed }) => [styles.scheduleDelete, pressed && { opacity: 0.7 }]}
+      >
+        <Trash2 size={15} color={colors.dangerText} strokeWidth={2.1} />
+      </Pressable>
     </View>
   );
 
@@ -107,35 +121,46 @@ export function AutomationScreen({
         </View>
       </View>
 
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryTile}>
-          <Text style={styles.summaryEmoji}>🎬</Text>
-          <Text style={styles.summaryValue}>{config.scenes.length}</Text>
-          <Text style={styles.summaryLabel}>Skenario</Text>
+      <Card style={styles.summaryCard}>
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryTile}>
+            <Clapperboard size={17} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.summaryValue}>{config.scenes.length}</Text>
+            <Text style={styles.summaryLabel}>Skenario</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryTile}>
+            <Calendar size={17} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.summaryValue}>{config.schedules.length}</Text>
+            <Text style={styles.summaryLabel}>Jadwal</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryTile}>
+            <Timer size={17} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.summaryValue}>{activeTimers.length}</Text>
+            <Text style={styles.summaryLabel}>Timer</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryTile}>
+            <Zap size={17} color={colors.muted} strokeWidth={2} />
+            <Text style={styles.summaryValue}>{activeAutomations}</Text>
+            <Text style={styles.summaryLabel}>Aktif</Text>
+          </View>
         </View>
-        <View style={styles.summaryTile}>
-          <Text style={styles.summaryEmoji}>📅</Text>
-          <Text style={styles.summaryValue}>{config.schedules.length}</Text>
-          <Text style={styles.summaryLabel}>Jadwal</Text>
-        </View>
-        <View style={styles.summaryTile}>
-          <Text style={styles.summaryEmoji}>⏱</Text>
-          <Text style={styles.summaryValue}>{activeTimers.length}</Text>
-          <Text style={styles.summaryLabel}>Timer</Text>
-        </View>
-        <View style={styles.summaryTile}>
-          <Text style={styles.summaryEmoji}>⚙️</Text>
-          <Text style={styles.summaryValue}>{activeAutomations}</Text>
-          <Text style={styles.summaryLabel}>Aktif</Text>
-        </View>
-      </View>
+      </Card>
 
       <View style={styles.sectionHead}>
         <View style={styles.flex}>
           <Text style={styles.sectionTitle}>Skenario Cepat</Text>
           <Text style={styles.sectionSub}>Tap-to-Run untuk banyak perangkat sekaligus</Text>
         </View>
-        <Button label="+ Skenario" tone="secondary" compact onPress={onAddScene} />
+        <Button
+          label="Skenario"
+          tone="secondary"
+          compact
+          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+          onPress={onAddScene}
+        />
       </View>
       {config.scenes.length === 0 ? (
         <Card>
@@ -145,8 +170,8 @@ export function AutomationScreen({
         config.scenes.map((scene) => (
           <Card key={scene.id} style={styles.itemCard}>
             <View style={styles.itemRow}>
-              <View style={styles.sceneEmojiWrap}>
-                <Text style={styles.sceneEmoji}>{scene.emoji}</Text>
+              <View style={styles.sceneIconWrap}>
+                <SceneGlyph emoji={scene.emoji} size={21} color={colors.text} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.itemTitle}>{scene.name}</Text>
@@ -154,14 +179,27 @@ export function AutomationScreen({
                   {describeScene(scene, config.devices)}
                 </Text>
               </View>
-              <Button label="Jalankan" tone="primary" compact onPress={() => onRunScene(scene)} />
+              <Button
+                label="Jalankan"
+                tone="primary"
+                compact
+                icon={<Play size={13} color={colors.onSilver} strokeWidth={2.5} />}
+                onPress={() => onRunScene(scene)}
+              />
             </View>
             <View style={styles.itemActions}>
-              <Button label="Edit" tone="secondary" compact onPress={() => onEditScene(scene)} />
+              <Button
+                label="Edit"
+                tone="secondary"
+                compact
+                icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
+                onPress={() => onEditScene(scene)}
+              />
               <Button
                 label="Hapus"
                 tone="danger"
                 compact
+                icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
                 onPress={() =>
                   confirmDelete('Hapus skenario?', `${scene.name} akan dihapus.`, () =>
                     onDeleteScene(scene),
@@ -181,9 +219,10 @@ export function AutomationScreen({
           </Text>
         </View>
         <Button
-          label="+ Jadwal"
+          label="Jadwal"
           tone="secondary"
           compact
+          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
           disabled={config.devices.length === 0}
           onPress={() => onAddSchedule()}
         />
@@ -217,7 +256,7 @@ export function AutomationScreen({
             return (
               <View key={timer.id} style={styles.timerRow}>
                 <View style={styles.timerClockWrap}>
-                  <Text style={styles.timerEmoji}>⏱</Text>
+                  <Timer size={20} color={colors.warnText} strokeWidth={2} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.itemTitle}>
@@ -235,6 +274,7 @@ export function AutomationScreen({
                   label="Batalkan"
                   tone="danger"
                   compact
+                  icon={<X size={14} color={colors.dangerText} strokeWidth={2.3} />}
                   onPress={() => onCancelTimer(timer.id)}
                 />
               </View>
@@ -249,9 +289,10 @@ export function AutomationScreen({
           <Text style={styles.sectionSub}>Otomasi cerdas berdasarkan waktu, matahari, daya, atau status</Text>
         </View>
         <Button
-          label="+ Otomasi"
+          label="Otomasi"
           tone="secondary"
           compact
+          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
           disabled={config.devices.length === 0}
           onPress={onAddAutomation}
         />
@@ -269,7 +310,7 @@ export function AutomationScreen({
             <Card key={rule.id} style={styles.itemCard}>
               <View style={styles.itemRow}>
                 <View style={styles.ruleIconWrap}>
-                  <Text style={styles.ruleIcon}>⚡</Text>
+                  <Zap size={20} color={colors.text} strokeWidth={2.1} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.itemTitle}>{rule.name}</Text>
@@ -281,11 +322,18 @@ export function AutomationScreen({
                 />
               </View>
               <View style={styles.itemActions}>
-                <Button label="Edit" tone="secondary" compact onPress={() => onEditAutomation(rule)} />
+                <Button
+                  label="Edit"
+                  tone="secondary"
+                  compact
+                  icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
+                  onPress={() => onEditAutomation(rule)}
+                />
                 <Button
                   label="Hapus"
                   tone="danger"
                   compact
+                  icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
                   onPress={() =>
                     confirmDelete('Hapus otomasi?', `${rule.name} akan dihapus.`, () =>
                       onDeleteAutomation(rule),
@@ -297,7 +345,7 @@ export function AutomationScreen({
           ))}
         </View>
       )}
-      <View style={{ height: 14 }} />
+      <View style={{ height: spacing.md }} />
     </ScrollView>
   );
 }
@@ -307,126 +355,122 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 18,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   header: {
-    marginBottom: 14,
+    marginBottom: spacing.lg,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '900',
+    fontSize: 27,
+    fontWeight: '800',
     letterSpacing: -0.5,
   },
   pageSubtitle: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 4,
+  },
+  summaryCard: {
+    padding: spacing.md,
+    marginBottom: spacing.xl,
   },
   summaryRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 18,
+    alignItems: 'center',
   },
   summaryTile: {
     flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: spacing.xs,
   },
-  summaryEmoji: {
-    fontSize: 16,
+  summaryDivider: {
+    width: 1,
+    height: 42,
+    backgroundColor: colors.border,
   },
   summaryValue: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '900',
-    marginTop: 2,
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: spacing.xs,
   },
   summaryLabel: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
   },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 6,
-    marginBottom: 10,
+    gap: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
   },
   sectionSub: {
     color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 2,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3,
   },
   itemCard: {
-    padding: 14,
+    padding: spacing.lg,
   },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.md,
   },
   itemActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 12,
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   itemTitle: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
   },
   itemSub: {
     color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: 3,
   },
   emptyText: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 20,
   },
-  sceneEmojiWrap: {
+  sceneIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.purpleBg,
+    borderRadius: radii.input,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: 'rgba(167, 139, 250, 0.4)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sceneEmoji: {
-    fontSize: 20,
   },
   ruleIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.accentDark,
+    borderRadius: radii.input,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  ruleIcon: {
-    fontSize: 19,
   },
   listGap: {
     gap: 0,
@@ -434,29 +478,29 @@ const styles = StyleSheet.create({
   scheduleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 12,
-    marginBottom: 10,
+    padding: spacing.md,
+    marginBottom: spacing.md,
   },
   timeBox: {
-    width: 56,
+    width: 58,
     alignItems: 'center',
     borderRightWidth: 1,
     borderRightColor: colors.border,
-    paddingRight: 8,
+    paddingRight: spacing.sm,
   },
   timeText: {
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 17,
+    fontWeight: '800',
   },
   actionSmall: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
   },
@@ -464,35 +508,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 5,
-    marginTop: 5,
+    marginTop: 6,
+  },
+  scheduleDelete: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
+    backgroundColor: colors.dangerBg,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   timerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 12,
-    marginBottom: 10,
+    padding: spacing.md,
+    marginBottom: spacing.md,
   },
   timerClockWrap: {
     width: 44,
     height: 44,
-    borderRadius: 15,
+    borderRadius: radii.input,
     backgroundColor: colors.warnBg,
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.4)',
+    borderColor: colors.warnBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timerEmoji: {
-    fontSize: 20,
-  },
   timerLive: {
-    color: colors.faint,
-    fontSize: 10,
-    marginTop: 2,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 3,
   },
 });

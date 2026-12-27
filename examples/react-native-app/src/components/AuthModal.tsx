@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { LockKeyhole } from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import { Button, Input } from './ui';
 import { CenterModal } from './common';
 
@@ -43,7 +44,9 @@ export function AuthModal({
       }
     >
       <View style={styles.lockWrap}>
-        <Text style={styles.lock}>🔐</Text>
+        <View style={styles.lockIconWrap}>
+          <LockKeyhole size={32} color={colors.silver} strokeWidth={1.8} />
+        </View>
         <Text style={styles.hint}>
           Kredensial hanya disimpan di perangkat ini dan tidak dikirim ke cloud mana pun.
         </Text>
@@ -82,36 +85,43 @@ export function AuthModal({
 const styles = StyleSheet.create({
   lockWrap: {
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
-  lock: {
-    fontSize: 38,
-    marginBottom: 8,
+  lockIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
   hint: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
   },
   label: {
     color: colors.muted,
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 12,
-    marginBottom: 6,
+    marginTop: spacing.md,
+    marginBottom: 7,
   },
   errorBox: {
-    marginTop: 12,
+    marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
+    borderColor: colors.dangerBorder,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: radii.input,
+    padding: spacing.md,
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

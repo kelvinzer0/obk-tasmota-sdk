@@ -13,15 +13,15 @@ export const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] 
 
 export type DeviceIconKey = 'switch' | 'plug' | 'light' | 'freezer' | 'ac' | 'sensor' | 'tv' | 'other';
 
-export const ICON_OPTIONS: { key: DeviceIconKey; emoji: string; label: string }[] = [
-  { key: 'switch', emoji: '💡', label: 'Saklar' },
-  { key: 'plug', emoji: '🔌', label: 'Stopkontak' },
-  { key: 'light', emoji: '🛋️', label: 'Lampu' },
-  { key: 'freezer', emoji: '❄️', label: 'Pendingin' },
-  { key: 'ac', emoji: '🌬️', label: 'AC' },
-  { key: 'tv', emoji: '📺', label: 'TV' },
-  { key: 'sensor', emoji: '📡', label: 'Sensor' },
-  { key: 'other', emoji: '🏠', label: 'Lainnya' },
+export const ICON_OPTIONS: { key: DeviceIconKey; label: string }[] = [
+  { key: 'switch', label: 'Saklar' },
+  { key: 'plug', label: 'Stopkontak' },
+  { key: 'light', label: 'Lampu' },
+  { key: 'freezer', label: 'Pendingin' },
+  { key: 'ac', label: 'AC' },
+  { key: 'tv', label: 'TV' },
+  { key: 'sensor', label: 'Sensor' },
+  { key: 'other', label: 'Lainnya' },
 ];
 
 export type PowerOnState = '0' | '1' | '2' | '3';
@@ -171,8 +171,4 @@ export function inferDeviceIcon(name: string, topic: string): DeviceIconKey {
   if (/lampu|lamp|light|strip|bulb|teras/.test(text)) return 'light';
   if (/saklar|switch|relay|kamar|dapur|ruang/.test(text)) return 'switch';
   return 'plug';
-}
-
-export function iconEmoji(icon: DeviceIconKey): string {
-  return ICON_OPTIONS.find((item) => item.key === icon)?.emoji ?? '🏠';
 }

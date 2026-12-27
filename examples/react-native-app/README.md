@@ -21,16 +21,21 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   (`Nyala • 45W` / `Mati` / `Offline`) serta toggle cepat.
 - **Optimistic UI** — tombol langsung berubah dan mengirim perintah MQTT; jika perangkat tidak
   mengonfirmasi dalam **3 detik**, status otomatis di-rollback dan toast error ditampilkan.
-- **Detail perangkat** — tombol daya besar dengan perubahan warna + haptic feedback, monitor
-  Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan**, timer hitung mundur, jadwal rutin,
-  serta pengaturan lanjutan di balik ikon gear (Power-On State, kalibrasi `PowerCal`/`VoltageCal`/
-  `CurrentCal`, nama/ruangan, info IP/MAC/firmware/topic/broker).
+- **Detail perangkat** — tombol daya besar dengan gradien perak saat menyala + haptic feedback,
+  monitor Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan**, timer hitung mundur, jadwal
+  rutin, serta pengaturan lanjutan di balik ikon gear (Power-On State, kalibrasi
+  `PowerCal`/`VoltageCal`/`CurrentCal`, nama/ruangan, info IP/MAC/firmware/topic/broker).
 - **Otomasi** — skenario Tap-to-Run (mis. “Mode Tidur”), jadwal rutin, timer aktif, dan aturan
   **JIKA–MAKA** dengan pemicu waktu, sunset (perkiraan pukul 18:00 lokal), ambang daya (di atas /
   di bawah), atau perubahan status perangkat; aksi berupa kontrol perangkat atau notifikasi in-app.
 - **Saya** — konfigurasi broker MQTT (lokal/cloud, TCP atau WebSocket), QR berbagi akses, backup &
   pulihkan pengaturan JSON, dan reset data lokal.
-- **Tab bawah 3 menu** — Beranda, Otomasi, Saya.
+- **Tab bawah 3 menu** — Beranda, Otomasi, Saya dengan ikon Lucide (`House`, `Timer`, `User`) dan
+  padding aman untuk navigation bar Android.
+- **Tampilan hitam/perak** — latar `#000000`, kartu `#101113`, border `#26282C`, aksen gradien
+  perak hanya untuk tombol utama, perangkat menyala, dan angka total daya. Ikon memakai
+  `lucide-react-native`; tidak ada emoji di UI (kunci emoji lama tetap tersimpan agar skenario
+  lama tidak rusak).
 
 ## Koneksi MQTT: TCP langsung vs WebSocket
 
@@ -142,8 +147,9 @@ Entry `package.json` memakai dependency `"obk-tasmota-mqtt": "file:../.."`, jadi
 
 ## Berbagi via QR & backup
 
-- Menu **Saya → Bagikan via QR Code** menampilkan QR berisi JSON konfigurasi lokal: nama rumah,
-  **kredensial broker**, daftar perangkat, skenario, jadwal, dan otomasi.
+- Menu **Saya → Tampilkan QR Berbagi** selalu menampilkan peringatan keamanan lebih dulu; QR baru
+  dibuat dan ditampilkan setelah pengguna menekan **Tampilkan QR**. QR berisi JSON konfigurasi
+  lokal: nama rumah, **kredensial broker**, daftar perangkat, skenario, jadwal, dan otomasi.
 - Ponsel lain dapat memindai QR tersebut dengan pemindai QR, lalu menempelkan JSON hasilnya di
   **Saya → Backup & Pulihkan → Pulihkan Pengaturan**. (Aplikasi menampilkan QR; impor dilakukan dari
   teks JSON/clipboard.)
@@ -184,7 +190,11 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
   lokal (`findLocalBroker`).
 - `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.
 - `src/components/` — `DiscoveryModal`, `AuthModal`, `Radar`, `FormModals`, `DeviceCard`,
-  `BottomNav`, `ui`.
+  `TabBar`, `GradientText`, `ui`.
+- `src/theme.ts` — token warna hitam/perak, gradien perak, radius (kartu 24, input 16, tombol pil),
+  spacing, dan shadow.
+- `src/icons.tsx` — pemetaan ikon Lucide untuk skenario (kunci emoji lama tetap didukung sebagai
+  data tersimpan), perangkat, dan cuaca. Emoji tidak lagi dirender sebagai UI.
 - `src/storage.ts` — validasi/sanitasi konfigurasi, backup JSON, payload QR.
 - `src/metrics.ts` / `src/types.ts` / `src/format.ts` — pembacaan metrik `ENERGY`, tipe data, format
   tampilan.

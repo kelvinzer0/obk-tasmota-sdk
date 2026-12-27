@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Power } from 'lucide-react-native';
 import type { PairedDevice } from '../types';
-import { iconEmoji } from '../types';
-import { colors, radii, shadows } from '../theme';
+import { DeviceGlyph } from '../icons';
+import { colors, radii, shadows, silverGradient, spacing } from '../theme';
 import {
   devicePowerState,
   formatWatt,
@@ -30,6 +32,7 @@ export function DeviceCard({
   const tone = stateTone(live);
   const offline = !connected || !live || tone === 'offline';
   const pending = Boolean(live?.pendingPower?.[1]);
+  const poweredOn = isOn && !offline;
   const status = !connected
     ? 'Terputus'
     : !live
@@ -52,14 +55,35 @@ export function DeviceCard({
       style={({ pressed }) => [
         styles.card,
         { width },
-        isOn && !offline && styles.cardOn,
+        poweredOn && styles.cardOn,
         offline && styles.cardOffline,
         pressed && styles.pressed,
       ]}
     >
+      {poweredOn ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={silverGradient}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.onRail}
+        />
+      ) : null}
+
       <View style={styles.topRow}>
-        <View style={[styles.iconWrap, isOn && !offline && styles.iconWrapOn]}>
-          <Text style={styles.icon}>{iconEmoji(meta.icon)}</Text>
+        <View style={[styles.iconWrap, poweredOn && styles.iconWrapOn]}>
+          {poweredOn ? (
+            <LinearGradient
+              colors={silverGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.iconGradient}
+            >
+              <DeviceGlyph icon={meta.icon} size={22} color={colors.onSilver} />
+            </LinearGradient>
+          ) : (
+            <DeviceGlyph icon={meta.icon} size={22} color={colors.muted} />
+          )}
         </View>
         <Pressable
           accessibilityRole="switch"
@@ -70,11 +94,22 @@ export function DeviceCard({
           onPress={handleToggle}
           style={[
             styles.quickToggle,
-            isOn && !offline && styles.quickToggleOn,
+            poweredOn && styles.quickToggleOn,
             offline && { opacity: 0.4 },
           ]}
         >
-          <View style={[styles.quickDot, isOn && !offline && styles.quickDotOn]} />
+          {poweredOn ? (
+            <LinearGradient
+              colors={silverGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.quickToggleFill}
+            >
+              <Power size={18} color={colors.onSilver} strokeWidth={2.5} />
+            </LinearGradient>
+          ) : (
+            <Power size={18} color={colors.muted} strokeWidth={2.1} />
+          )}
         </Pressable>
       </View>
 
@@ -109,21 +144,29 @@ export function DeviceCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
-    marginBottom: 12,
-    minHeight: 156,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    minHeight: 164,
     justifyContent: 'space-between',
+    overflow: 'hidden',
     ...shadows.card,
   },
   cardOn: {
-    borderColor: 'rgba(56, 189, 248, 0.55)',
-    backgroundColor: '#0e2035',
+    borderColor: colors.borderOn,
+    backgroundColor: colors.surfaceOn,
   },
   cardOffline: {
     opacity: 0.62,
+  },
+  onRail: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   pressed: {
     opacity: 0.8,
@@ -137,42 +180,42 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 46,
     height: 46,
-    borderRadius: 16,
+    borderRadius: radii.input,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   iconWrapOn: {
-    backgroundColor: colors.accentDark,
-    borderColor: colors.accent,
+    borderColor: 'rgba(201, 205, 210, 0.45)',
   },
-  icon: {
-    fontSize: 22,
+  iconGradient: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickToggle: {
-    width: 34,
-    height: 34,
-    borderRadius: 999,
+    width: 38,
+    height: 38,
+    borderRadius: radii.pill,
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   quickToggleOn: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    borderColor: 'transparent',
   },
-  quickDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 999,
-    backgroundColor: colors.faint,
-  },
-  quickDotOn: {
-    backgroundColor: '#04121f',
+  quickToggleFill: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   name: {
     color: colors.text,
@@ -183,7 +226,7 @@ const styles = StyleSheet.create({
   room: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 3,
   },
   statusRow: {
     flexDirection: 'row',
@@ -194,13 +237,13 @@ const styles = StyleSheet.create({
   statusDot: {
     width: 7,
     height: 7,
-    borderRadius: 999,
+    borderRadius: radii.pill,
   },
   statusOn: {
     backgroundColor: colors.success,
   },
   statusOff: {
-    backgroundColor: colors.faint,
+    backgroundColor: colors.muted,
   },
   statusOffline: {
     backgroundColor: colors.danger,

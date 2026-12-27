@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { colors, radii } from '../theme';
+import {
+  Bell,
+  Clock,
+  Power,
+  ShieldAlert,
+  Sunset,
+  TriangleAlert,
+  Zap,
+} from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import {
   WEEKDAY_LABELS,
   type AppConfig,
@@ -16,8 +25,8 @@ import {
 import { buildSharePayload } from '../storage';
 import { Button, Chip, Input } from './ui';
 import { CenterModal, FullScreenModal } from './common';
+import { SCENE_ICON_KEYS, SceneGlyph } from '../icons';
 
-const EMOJI_CHOICES = ['🌙', '☀️', '🎬', '🎉', '🏠', '🚪', '❄️', '💡', '🛋️', '⚡'];
 const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
 const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
 
@@ -108,10 +117,26 @@ export function SceneModal({
         maxLength={32}
       />
       <Text style={styles.fieldLabel}>Ikon</Text>
-      <View style={styles.wrapRow}>
-        {EMOJI_CHOICES.map((item) => (
-          <Chip key={item} label={item} active={emoji === item} onPress={() => setEmoji(item)} />
-        ))}
+      <View style={styles.iconGrid}>
+        {SCENE_ICON_KEYS.map((item, index) => {
+          const selected = emoji === item;
+          return (
+            <Pressable
+              key={item}
+              accessibilityRole="button"
+              accessibilityLabel={`Pilih ikon skenario ${index + 1}`}
+              accessibilityState={{ selected }}
+              onPress={() => setEmoji(item)}
+              style={({ pressed }) => [
+                styles.iconOption,
+                selected && styles.iconOptionActive,
+                pressed && { opacity: 0.72 },
+              ]}
+            >
+              <SceneGlyph emoji={item} size={22} color={selected ? colors.text : colors.muted} />
+            </Pressable>
+          );
+        })}
       </View>
 
       <Text style={styles.fieldLabel}>Aksi perangkat</Text>
@@ -379,6 +404,10 @@ export function AutomationModal({
     </View>
   );
 
+  const chipIcon = (Icon: typeof Clock) => (
+    <Icon size={14} color={colors.muted} strokeWidth={2} />
+  );
+
   return (
     <FullScreenModal
       visible={visible}
@@ -397,19 +426,27 @@ export function AutomationModal({
 
       <Text style={styles.sectionLabel}>JIKA (Pemicu)</Text>
       <View style={styles.chipRow}>
-        <Chip label="⏰ Waktu" active={triggerType === 'time'} onPress={() => setTriggerType('time')} />
         <Chip
-          label="🌅 Matahari terbenam"
+          label="Waktu"
+          icon={chipIcon(Clock)}
+          active={triggerType === 'time'}
+          onPress={() => setTriggerType('time')}
+        />
+        <Chip
+          label="Matahari terbenam"
+          icon={chipIcon(Sunset)}
           active={triggerType === 'sunset'}
           onPress={() => setTriggerType('sunset')}
         />
         <Chip
-          label="⚡ Batas daya"
+          label="Batas daya"
+          icon={chipIcon(Zap)}
           active={triggerType === 'power'}
           onPress={() => setTriggerType('power')}
         />
         <Chip
-          label="🔌 Status perangkat"
+          label="Status perangkat"
+          icon={chipIcon(Power)}
           active={triggerType === 'state'}
           onPress={() => setTriggerType('state')}
         />
@@ -473,12 +510,14 @@ export function AutomationModal({
       <Text style={styles.sectionLabel}>MAKA (Aksi)</Text>
       <View style={styles.chipRow}>
         <Chip
-          label="🔌 Kontrol perangkat"
+          label="Kontrol perangkat"
+          icon={chipIcon(Power)}
           active={actionType === 'device'}
           onPress={() => setActionType('device')}
         />
         <Chip
-          label="🔔 Kirim notifikasi"
+          label="Kirim notifikasi"
+          icon={chipIcon(Bell)}
           active={actionType === 'notify'}
           onPress={() => setActionType('notify')}
         />
@@ -514,71 +553,140 @@ export function QrModal({
   config: AppConfig;
   onClose: () => void;
 }) {
-  const payload = useMemo(() => buildSharePayload(config), [config]);
-  const qrSize = 228;
+  const [acknowledged, setAcknowledged] = useState(false);
+  useEffect(() => {
+    setAcknowledged(false);
+  }, [visible]);
+
+  const { width } = useWindowDimensions();
+  const payload = useMemo(
+    () => (acknowledged ? buildSharePayload(config) : ''),
+    [acknowledged, config],
+  );
+  const qrSize = Math.min(228, Math.max(168, width - 104));
   return (
     <CenterModal
       visible={visible}
       title="Bagikan Rumah"
-      subtitle="Berisi daftar perangkat & kredensial broker MQTT lokal"
+      subtitle={
+        acknowledged
+          ? 'Berisi daftar perangkat & kredensial broker MQTT lokal'
+          : 'Peringatan keamanan sebelum menampilkan QR'
+      }
       onClose={onClose}
     >
-      <View style={styles.shareSummary}>
-        <Text style={styles.shareHouse}>{config.houseName}</Text>
-        <Text style={styles.shareMeta}>
-          {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
-          {config.automations.length} otomasi
-        </Text>
-      </View>
-      <View style={styles.qrWrap}>
-        <QRCode value={payload} size={qrSize} backgroundColor="#ffffff" color="#04121f" ecl="M" />
-      </View>
-      <Text style={styles.qrBroker} numberOfLines={1}>
-        Broker: {config.broker.url || 'belum diatur'}
-      </Text>
-      <Text style={styles.qrWarning}>
-        ⚠️ QR memuat username/password broker. Bagikan hanya kepada orang yang dipercaya. Pindai QR
-        ini di ponsel lain dengan pemindai QR, lalu tempel JSON hasilnya di Saya → Backup &amp;
-        Pulihkan untuk berbagi perangkat dan akses broker.
-      </Text>
+      {!acknowledged ? (
+        <View style={styles.gate}>
+          <View style={styles.gateIconWrap}>
+            <ShieldAlert size={34} color={colors.warn} strokeWidth={1.9} />
+          </View>
+          <Text style={styles.gateTitle}>QR memuat kredensial broker</Text>
+          <Text style={styles.gateBody}>
+            Payload QR berisi konfigurasi rumah dan kredensial broker MQTT. Siapa pun yang
+            memindai QR ini dapat melihat username/password serta mengendalikan perangkatmu.
+          </Text>
+          <View style={styles.gateList}>
+            <Text style={styles.gateListText}>• Username dan password broker MQTT</Text>
+            <Text style={styles.gateListText}>• Daftar perangkat, skenario, jadwal, dan otomasi</Text>
+            <Text style={styles.gateListText}>• Bagikan hanya kepada orang yang kamu percaya</Text>
+          </View>
+          <View style={styles.gateActions}>
+            <Button label="Batal" tone="secondary" onPress={onClose} style={styles.flex} />
+            <Button
+              label="Tampilkan QR"
+              tone="primary"
+              onPress={() => setAcknowledged(true)}
+              style={styles.flex}
+            />
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={styles.qrWarning}>
+            <TriangleAlert size={18} color={colors.warnText} strokeWidth={2.1} />
+            <Text style={styles.qrWarningText}>
+              QR ini memuat username/password broker. Bagikan hanya kepada orang yang dipercaya.
+            </Text>
+          </View>
+          <View style={styles.shareSummary}>
+            <Text style={styles.shareHouse}>{config.houseName}</Text>
+            <Text style={styles.shareMeta}>
+              {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
+              {config.automations.length} otomasi
+            </Text>
+          </View>
+          <View style={styles.qrWrap}>
+            <QRCode value={payload} size={qrSize} backgroundColor={colors.white} color={colors.onSilver} ecl="M" />
+          </View>
+          <Text style={styles.qrBroker} numberOfLines={1}>
+            Broker: {config.broker.url || 'belum diatur'}
+          </Text>
+          <Text style={styles.qrHint}>
+            Pindai QR ini di ponsel lain dengan pemindai QR, lalu tempel JSON hasilnya di Saya →
+            Backup &amp; Pulihkan untuk berbagi perangkat dan akses broker.
+          </Text>
+        </>
+      )}
     </CenterModal>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   fieldLabel: {
     color: colors.muted,
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 14,
-    marginBottom: 7,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   sectionLabel: {
-    color: colors.accent,
+    color: colors.silver,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.8,
-    marginTop: 18,
-    marginBottom: 8,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
   },
   wrapRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 10,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  iconGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  iconOption: {
+    width: 52,
+    height: 52,
+    borderRadius: radii.input,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconOptionActive: {
+    backgroundColor: colors.surfaceHigher,
+    borderColor: colors.silver,
   },
   actionCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 12,
-    marginBottom: 10,
+    borderRadius: radii.card,
+    padding: spacing.md,
+    marginBottom: spacing.md,
   },
   actionTitle: {
     color: colors.text,
@@ -586,71 +694,134 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   actionSub: {
-    color: colors.faint,
-    fontSize: 11,
-    marginTop: 2,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3,
   },
   inlineCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 12,
-    marginTop: 10,
+    borderRadius: radii.card,
+    padding: spacing.md,
+    marginTop: spacing.md,
   },
   hint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
-    marginTop: 10,
+    lineHeight: 19,
+    marginTop: spacing.sm,
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 12,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
     borderColor: colors.danger,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: radii.input,
+    padding: spacing.md,
+  },
+  gate: {
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  gateIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.pill,
+    backgroundColor: colors.warnBg,
+    borderWidth: 1,
+    borderColor: colors.warnBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  gateTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  gateBody: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+  gateList: {
+    alignSelf: 'stretch',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.input,
+    padding: spacing.md,
+    gap: 6,
+    marginTop: spacing.lg,
+  },
+  gateListText: {
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  gateActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignSelf: 'stretch',
+    marginTop: spacing.lg,
   },
   shareSummary: {
     alignItems: 'center',
-    marginBottom: 12,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
   shareHouse: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 19,
+    fontWeight: '800',
   },
   shareMeta: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 3,
+    marginTop: 4,
   },
   qrWrap: {
     alignSelf: 'center',
-    backgroundColor: '#ffffff',
-    padding: 16,
-    borderRadius: 20,
-    marginVertical: 10,
+    backgroundColor: colors.white,
+    padding: spacing.lg,
+    borderRadius: radii.card,
+    marginVertical: spacing.md,
   },
   qrBroker: {
     color: colors.muted,
     fontSize: 12,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: spacing.xs,
+  },
+  qrHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.md,
   },
   qrWarning: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.warnBg,
+    borderColor: colors.warnBorder,
+    borderWidth: 1,
+    borderRadius: radii.input,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  qrWarningText: {
     color: colors.warnText,
     fontSize: 12,
     lineHeight: 18,
-    backgroundColor: colors.warnBg,
-    borderColor: colors.warn,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginTop: 12,
+    flex: 1,
+    fontWeight: '600',
   },
 });

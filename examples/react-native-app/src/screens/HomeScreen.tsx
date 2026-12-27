@@ -7,11 +7,15 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { colors, radii, shadows } from '../theme';
+import { House, Pencil, Plus, Sofa, Wifi, Zap } from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import type { AppConfig, PairedDevice, Scene } from '../types';
 import type { ConnectionStatus, DeviceView } from '../useTasmotaDevices';
 import { DeviceCard } from '../components/DeviceCard';
 import { EmptyHint } from '../components/common';
+import { Button, Card, Chip } from '../components/ui';
+import { SilverGradientText } from '../components/GradientText';
+import { SceneGlyph, WeatherGlyph } from '../icons';
 import {
   devicePowerState,
   deviceSensorTemperature,
@@ -90,6 +94,12 @@ export function HomeScreen({
     onToggleDevice(meta.topic);
   };
 
+  const connTone = connected
+    ? { bg: colors.successBg, text: colors.successText, dot: colors.success, label: 'Lokal' }
+    : status === 'connecting'
+      ? { bg: colors.warnBg, text: colors.warnText, dot: colors.warn, label: 'Menyambung' }
+      : { bg: colors.dangerBg, text: colors.dangerText, dot: colors.danger, label: 'Terputus' };
+
   return (
     <ScrollView
       style={styles.flex}
@@ -98,15 +108,15 @@ export function HomeScreen({
     >
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text style={styles.greeting}>{timeGreeting()} 👋</Text>
+          <Text style={styles.greeting}>{timeGreeting()}</Text>
           <Pressable onPress={onOpenSettings} style={styles.houseRow}>
             <Text style={styles.houseName} numberOfLines={1}>
               {config.houseName}
             </Text>
-            <Text style={styles.editHint}>✎</Text>
+            <Pencil size={15} color={colors.muted} strokeWidth={2} />
           </Pressable>
           <View style={styles.weatherRow}>
-            <Text style={styles.weatherIcon}>{weather.icon}</Text>
+            <WeatherGlyph kind={weather.icon} size={16} color={colors.muted} />
             <Text style={styles.weatherText}>
               {weather.label} • {weather.temp} • Lokal
             </Text>
@@ -116,20 +126,28 @@ export function HomeScreen({
           accessibilityRole="button"
           accessibilityLabel="Tambah perangkat"
           onPress={onOpenDiscovery}
-          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.75 }]}
+          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.72 }]}
         >
-          <Text style={styles.addButtonText}>＋</Text>
+          <Plus size={23} color={colors.text} strokeWidth={2.2} />
         </Pressable>
       </View>
 
-      <View style={styles.energyCard}>
+      <Card style={styles.energyCard}>
         <View style={styles.energyTop}>
           <View style={styles.flex}>
-            <Text style={styles.energyLabel}>TOTAL DAYA AKTIF</Text>
-            <Text style={styles.energyValue}>{formatWatt(totalWatt)}</Text>
+            <View style={styles.energyLabelRow}>
+              <Text style={styles.energyLabel}>TOTAL DAYA AKTIF</Text>
+              <View style={[styles.connPill, { backgroundColor: connTone.bg }]}>
+                <View style={[styles.connDot, { backgroundColor: connTone.dot }]} />
+                <Text style={[styles.connText, { color: connTone.text }]}>{connTone.label}</Text>
+              </View>
+            </View>
+            <View style={styles.energyValueWrap}>
+              <SilverGradientText text={formatWatt(totalWatt)} fontSize={38} />
+            </View>
           </View>
           <View style={styles.energyIconWrap}>
-            <Text style={styles.energyIcon}>⚡</Text>
+            <Zap size={24} color={colors.text} strokeWidth={2.2} />
           </View>
         </View>
         <View style={styles.energyMetaRow}>
@@ -147,30 +165,8 @@ export function HomeScreen({
             <Text style={styles.metaValue}>{onCount}</Text>
             <Text style={styles.metaLabel}>Menyala</Text>
           </View>
-          <View style={styles.flex} />
-          <View
-            style={[
-              styles.connPill,
-              connected ? styles.connPillOn : status === 'connecting' ? styles.connPillWarn : styles.connPillOff,
-            ]}
-          >
-            <View
-              style={[
-                styles.connDot,
-                connected ? styles.statusOn : status === 'connecting' ? styles.statusWarn : styles.statusOff,
-              ]}
-            />
-            <Text
-              style={[
-                styles.connText,
-                connected ? styles.connTextOn : status === 'connecting' ? styles.connTextWarn : styles.connTextOff,
-              ]}
-            >
-              {connected ? 'Lokal' : status === 'connecting' ? 'Menyambung' : 'Terputus'}
-            </Text>
-          </View>
         </View>
-      </View>
+      </Card>
 
       {!connected ? (
         <View style={styles.offlineBanner}>
@@ -185,18 +181,27 @@ export function HomeScreen({
             </Text>
           </View>
           {status !== 'connecting' ? (
-            <Pressable onPress={onOpenDiscovery} style={styles.offlineButton}>
-              <Text style={styles.offlineButtonText}>Sambungkan</Text>
-            </Pressable>
+            <Button
+              label="Sambungkan"
+              tone="primary"
+              compact
+              icon={<Wifi size={14} color={colors.onSilver} strokeWidth={2.4} />}
+              onPress={onOpenDiscovery}
+            />
           ) : null}
         </View>
       ) : null}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Tap-to-Run</Text>
-        <Text style={styles.sectionAction} onPress={onAddScene}>
-          + Skenario
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAddScene}
+          style={({ pressed }) => [styles.sectionActionWrap, pressed && { opacity: 0.7 }]}
+        >
+          <Plus size={15} color={colors.silver} strokeWidth={2.4} />
+          <Text style={styles.sectionAction}>Skenario</Text>
+        </Pressable>
       </View>
       <ScrollView
         horizontal
@@ -214,15 +219,19 @@ export function HomeScreen({
               pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <Text style={styles.sceneEmoji}>{scene.emoji}</Text>
-            <Text style={styles.sceneName} numberOfLines={1}>
-              {scene.name}
-            </Text>
-            <Text style={styles.sceneCount}>{scene.actions.length} aksi</Text>
+            <View style={styles.sceneIconWrap}>
+              <SceneGlyph emoji={scene.emoji} size={19} color={colors.text} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.sceneName} numberOfLines={1}>
+                {scene.name}
+              </Text>
+              <Text style={styles.sceneCount}>{scene.actions.length} aksi</Text>
+            </View>
           </Pressable>
         ))}
         <Pressable onPress={onAddScene} style={styles.sceneAddPill}>
-          <Text style={styles.sceneAddPlus}>＋</Text>
+          <Plus size={18} color={colors.muted} strokeWidth={2.2} />
           <Text style={styles.sceneAddText}>Baru</Text>
         </Pressable>
       </ScrollView>
@@ -240,38 +249,35 @@ export function HomeScreen({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.roomRow}
       >
-        {roomList.map((item) => {
-          const active = activeRoom === item;
-          return (
-            <Pressable
-              key={item}
-              onPress={() => setRoom(item)}
-              style={[styles.roomTab, active && styles.roomTabActive]}
-            >
-              <Text style={[styles.roomTabText, active && styles.roomTabTextActive]}>
-                {item === 'Semua' ? 'Semua Perangkat' : item}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {roomList.map((item) => (
+          <Chip
+            key={item}
+            label={item === 'Semua' ? 'Semua Perangkat' : item}
+            active={activeRoom === item}
+            onPress={() => setRoom(item)}
+          />
+        ))}
       </ScrollView>
 
       {config.devices.length === 0 ? (
-        <View style={styles.emptyWrap}>
+        <Card style={styles.emptyWrap}>
           <EmptyHint
-            emoji="🏡"
+            icon={<House size={32} color={colors.silver} strokeWidth={1.8} />}
             title="Rumahmu masih sepi"
             body="Tekan tombol + di pojok kanan atas untuk memindai perangkat pintar di Wi-Fi lokal. Tanpa login, tanpa cloud."
             action={
-              <Pressable onPress={onOpenDiscovery} style={styles.primaryCta}>
-                <Text style={styles.primaryCtaText}>＋ Tambah Perangkat</Text>
-              </Pressable>
+              <Button
+                label="Tambah Perangkat"
+                tone="primary"
+                icon={<Plus size={18} color={colors.onSilver} strokeWidth={2.5} />}
+                onPress={onOpenDiscovery}
+              />
             }
           />
-        </View>
+        </Card>
       ) : filteredDevices.length === 0 ? (
         <EmptyHint
-          emoji="🛋️"
+          icon={<Sofa size={32} color={colors.silver} strokeWidth={1.8} />}
           title="Belum ada perangkat di ruangan ini"
           body="Pindah ke tab Semua Perangkat atau tambahkan perangkat baru lalu pilih ruangan ini."
         />
@@ -290,7 +296,7 @@ export function HomeScreen({
           ))}
         </View>
       )}
-      <View style={{ height: 12 }} />
+      <View style={{ height: spacing.md }} />
     </ScrollView>
   );
 }
@@ -300,46 +306,39 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 16,
+    gap: spacing.md,
+    marginBottom: spacing.lg,
   },
   greeting: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   houseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: spacing.xs,
+    marginTop: 3,
   },
   houseName: {
     color: colors.text,
-    fontSize: 25,
-    fontWeight: '900',
+    fontSize: 26,
+    fontWeight: '800',
     letterSpacing: -0.5,
-    maxWidth: '90%',
-  },
-  editHint: {
-    color: colors.faint,
-    fontSize: 13,
+    maxWidth: '88%',
   },
   weatherRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 6,
-  },
-  weatherIcon: {
-    fontSize: 14,
+    gap: 6,
+    marginTop: 7,
   },
   weatherText: {
     color: colors.muted,
@@ -349,136 +348,100 @@ const styles = StyleSheet.create({
   addButton: {
     width: 46,
     height: 46,
-    borderRadius: 16,
-    backgroundColor: colors.accent,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.floating,
-  },
-  addButtonText: {
-    color: '#04121f',
-    fontSize: 28,
-    fontWeight: '800',
-    marginTop: -3,
   },
   energyCard: {
-    backgroundColor: '#0e2035',
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.28)',
-    padding: 18,
-    marginBottom: 14,
-    ...shadows.card,
+    padding: spacing.xl,
+    marginBottom: spacing.lg,
   },
   energyTop: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  energyLabelRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   energyLabel: {
-    color: colors.accent,
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,
   },
-  energyValue: {
-    color: colors.text,
-    fontSize: 34,
-    fontWeight: '900',
-    letterSpacing: -1,
-    marginTop: 4,
+  energyValueWrap: {
+    marginTop: 2,
   },
   energyIconWrap: {
     width: 48,
     height: 48,
-    borderRadius: 18,
-    backgroundColor: colors.accentDark,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: colors.accent,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  energyIcon: {
-    fontSize: 23,
-  },
-  energyMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 16,
-    gap: 10,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  metaValue: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  metaLabel: {
-    color: colors.muted,
-    fontSize: 11,
-  },
-  metaDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: colors.border,
   },
   connPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  connPillOn: {
-    backgroundColor: colors.successBg,
-  },
-  connPillWarn: {
-    backgroundColor: colors.warnBg,
-  },
-  connPillOff: {
-    backgroundColor: colors.dangerBg,
+    paddingVertical: 4,
   },
   connDot: {
     width: 6,
     height: 6,
-    borderRadius: 999,
-  },
-  statusOn: {
-    backgroundColor: colors.success,
-  },
-  statusWarn: {
-    backgroundColor: colors.warn,
-  },
-  statusOff: {
-    backgroundColor: colors.danger,
+    borderRadius: radii.pill,
   },
   connText: {
-    fontSize: 10,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  energyMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.lg,
+    gap: spacing.md,
+  },
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+  },
+  metaValue: {
+    color: colors.text,
+    fontSize: 15,
     fontWeight: '800',
   },
-  connTextOn: {
-    color: colors.successText,
+  metaLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  connTextWarn: {
-    color: colors.warnText,
-  },
-  connTextOff: {
-    color: colors.dangerText,
+  metaDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: colors.border,
   },
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.md,
     backgroundColor: colors.warnBg,
-    borderColor: colors.warn,
+    borderColor: colors.warnBorder,
     borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 12,
-    marginBottom: 14,
+    borderRadius: radii.input,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
   },
   offlineTitle: {
     color: colors.warnText,
@@ -487,132 +450,109 @@ const styles = StyleSheet.create({
   },
   offlineText: {
     color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  offlineButton: {
-    backgroundColor: colors.warn,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  offlineButtonText: {
-    color: '#251a02',
-    fontSize: 11,
-    fontWeight: '900',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
-    marginBottom: 10,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  sectionActionWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingLeft: 8,
   },
   sectionAction: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: '800',
+    color: colors.silver,
+    fontSize: 13,
+    fontWeight: '700',
   },
   deviceCount: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   sceneRow: {
-    gap: 10,
-    paddingRight: 8,
-    paddingBottom: 3,
+    gap: spacing.sm,
+    paddingRight: spacing.sm,
+    paddingBottom: 4,
   },
   scenePill: {
-    minWidth: 124,
+    minWidth: 142,
+    maxWidth: 190,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   scenePillFeatured: {
-    borderColor: 'rgba(167, 139, 250, 0.5)',
-    backgroundColor: '#171e3b',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceAlt,
   },
-  sceneEmoji: {
-    fontSize: 18,
+  sceneIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sceneName: {
     color: colors.text,
     fontSize: 13,
     fontWeight: '800',
-    maxWidth: 94,
   },
   sceneCount: {
-    color: colors.faint,
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '600',
-    marginLeft: 2,
+    marginTop: 2,
   },
   sceneAddPill: {
-    minWidth: 84,
-    borderRadius: radii.lg,
+    minWidth: 92,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.borderStrong,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 4,
-  },
-  sceneAddPlus: {
-    color: colors.accent,
-    fontSize: 16,
-    fontWeight: '800',
+    gap: 5,
   },
   sceneAddText: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  sceneHint: {
-    color: colors.faint,
-    fontSize: 10,
-    marginTop: 6,
-  },
-  roomRow: {
-    gap: 8,
-    paddingBottom: 12,
-    paddingRight: 8,
-  },
-  roomTab: {
-    backgroundColor: colors.surface,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  roomTabActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  roomTabText: {
     color: colors.muted,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
-  roomTabTextActive: {
-    color: '#04121f',
-    fontWeight: '800',
+  sceneHint: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: spacing.sm,
+  },
+  roomRow: {
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
+    paddingRight: spacing.sm,
   },
   grid: {
     flexDirection: 'row',
@@ -620,21 +560,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   emptyWrap: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 8,
-  },
-  primaryCta: {
-    backgroundColor: colors.accent,
-    borderRadius: 14,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  primaryCtaText: {
-    color: '#04121f',
-    fontSize: 14,
-    fontWeight: '900',
+    paddingVertical: spacing.xs,
+    marginTop: spacing.xs,
   },
 });

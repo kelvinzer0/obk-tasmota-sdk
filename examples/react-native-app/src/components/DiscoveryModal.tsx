@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DiscoveredDevice } from 'obk-tasmota-mqtt';
-import { colors, radii } from '../theme';
+import {
+  ChevronRight,
+  Cloud,
+  House,
+  LockKeyhole,
+  Plug,
+  RefreshCw,
+  Search,
+  Zap,
+} from 'lucide-react-native';
+import { colors, radii, spacing } from '../theme';
 import {
   ICON_OPTIONS,
   ROOMS,
@@ -9,6 +19,7 @@ import {
   type BrokerConfig,
   type DeviceIconKey,
 } from '../types';
+import { DeviceGlyph } from '../icons';
 import { findLocalBroker, hasNativeTcp } from '../mqttTcp';
 import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
 import { Button, Chip, Input, Pill } from './ui';
@@ -286,7 +297,10 @@ export function DiscoveryModal({
           </Text>
           {waitingAuth ? (
             <View style={styles.authBox}>
-              <Text style={styles.authTitle}>🔐 Broker membutuhkan autentikasi</Text>
+              <View style={styles.authTitleRow}>
+                <LockKeyhole size={18} color={colors.warnText} strokeWidth={2.1} />
+                <Text style={styles.authTitle}>Broker membutuhkan autentikasi</Text>
+              </View>
               <Text style={styles.authText}>
                 Masukkan username dan password MQTT untuk melanjutkan pemindaian perangkat.
               </Text>
@@ -295,7 +309,7 @@ export function DiscoveryModal({
           ) : null}
           {phase === 'connecting' && status === 'connecting' ? (
             <View style={styles.inlineLoading}>
-              <ActivityIndicator color={colors.accent} size="small" />
+              <ActivityIndicator color={colors.silver} size="small" />
               <Text style={styles.inlineLoadingText}>Menyambungkan...</Text>
             </View>
           ) : null}
@@ -322,8 +336,13 @@ export function DiscoveryModal({
                 Ketuk perangkat baru untuk memberi nama dan memilih ruangan.
               </Text>
             </View>
-            <Pressable onPress={scanAgain} style={styles.retryChip}>
-              <Text style={styles.retryChipText}>↻ Pindai</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={scanAgain}
+              style={({ pressed }) => [styles.retryChip, pressed && { opacity: 0.72 }]}
+            >
+              <RefreshCw size={14} color={colors.text} strokeWidth={2.2} />
+              <Text style={styles.retryChipText}>Pindai</Text>
             </Pressable>
           </View>
 
@@ -337,7 +356,9 @@ export function DiscoveryModal({
 
           {unpaired.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyEmoji}>🔍</Text>
+              <View style={styles.emptyIconWrap}>
+                <Search size={30} color={colors.muted} strokeWidth={1.9} />
+              </View>
               <Text style={styles.emptyTitle}>Belum ada perangkat baru</Text>
               <Text style={styles.emptyText}>
                 Pastikan mode discovery perangkat aktif dan perangkat berada di broker MQTT yang sama.
@@ -355,7 +376,11 @@ export function DiscoveryModal({
                     style={({ pressed }) => [styles.deviceRow, pressed && { opacity: 0.75 }]}
                   >
                     <View style={styles.deviceIcon}>
-                      <Text style={styles.deviceEmoji}>{isTasmota ? '⚡' : '🔌'}</Text>
+                      {isTasmota ? (
+                        <Zap size={22} color={colors.text} strokeWidth={2.1} />
+                      ) : (
+                        <Plug size={22} color={colors.text} strokeWidth={2.1} />
+                      )}
                     </View>
                     <View style={styles.flex}>
                       <Text style={styles.deviceName}>{device.name || device.topic}</Text>
@@ -368,7 +393,7 @@ export function DiscoveryModal({
                         {device.mac ? <Pill label={`MAC ${device.mac.slice(-6)}`} /> : null}
                       </View>
                     </View>
-                    <Text style={styles.chevron}>›</Text>
+                    <ChevronRight size={20} color={colors.muted} strokeWidth={2.1} />
                   </Pressable>
                 );
               })}
@@ -415,9 +440,11 @@ export function DiscoveryModal({
         <View>
           <View style={styles.selectedCard}>
             <View style={styles.deviceIcon}>
-              <Text style={styles.deviceEmoji}>
-                {selected.source === 'tasmota' ? '⚡' : '🔌'}
-              </Text>
+              {selected.source === 'tasmota' ? (
+                <Zap size={22} color={colors.text} strokeWidth={2.1} />
+              ) : (
+                <Plug size={22} color={colors.text} strokeWidth={2.1} />
+              )}
             </View>
             <View style={styles.flex}>
               <Text style={styles.deviceName}>{selected.name || selected.topic}</Text>
@@ -446,18 +473,27 @@ export function DiscoveryModal({
 
           <Text style={styles.fieldLabel}>Ikon perangkat</Text>
           <View style={styles.wrapRow}>
-            {ICON_OPTIONS.map((item) => (
-              <Pressable
-                key={item.key}
-                onPress={() => setIcon(item.key)}
-                style={[styles.iconChoice, icon === item.key && styles.iconChoiceActive]}
-              >
-                <Text style={styles.iconChoiceEmoji}>{item.emoji}</Text>
-                <Text style={[styles.iconChoiceText, icon === item.key && { color: colors.accent }]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
+            {ICON_OPTIONS.map((item) => {
+              const active = icon === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setIcon(item.key)}
+                  style={[styles.iconChoice, active && styles.iconChoiceActive]}
+                >
+                  <DeviceGlyph
+                    icon={item.key}
+                    size={20}
+                    color={active ? colors.text : colors.muted}
+                  />
+                  <Text style={[styles.iconChoiceText, active && styles.iconChoiceTextActive]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
@@ -500,12 +536,14 @@ function BrokerFields({
     <View>
       <View style={styles.wrapRow}>
         <Chip
-          label="🏠 Lokal / LAN"
+          label="Lokal / LAN"
+          icon={<House size={14} color={colors.muted} strokeWidth={2} />}
           active={value.mode === 'local'}
           onPress={() => onChange({ ...value, mode: 'local' })}
         />
         <Chip
-          label="☁️ Cloud MQTT"
+          label="Cloud MQTT"
+          icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
           active={value.mode === 'cloud'}
           onPress={() => onChange({ ...value, mode: 'cloud' })}
         />
@@ -553,21 +591,21 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
   stepDot: {
     width: 9,
     height: 9,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     backgroundColor: colors.borderStrong,
   },
   stepDotActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.silver,
   },
   stepLabel: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   stepLine: {
@@ -577,116 +615,124 @@ const styles = StyleSheet.create({
   },
   center: {
     alignItems: 'center',
-    paddingBottom: 12,
+    paddingBottom: spacing.md,
   },
   scanHint: {
     color: colors.muted,
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 20,
     textAlign: 'center',
-    marginTop: 4,
-    paddingHorizontal: 6,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.xs,
   },
   inlineLoading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   inlineLoadingText: {
-    color: colors.accent,
+    color: colors.muted,
     fontSize: 12,
     fontWeight: '700',
   },
   authBox: {
-    marginTop: 16,
+    marginTop: spacing.lg,
     alignSelf: 'stretch',
     backgroundColor: colors.surface,
-    borderColor: colors.warn,
+    borderColor: colors.warnBorder,
     borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: 16,
-    gap: 8,
+    borderRadius: radii.card,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  authTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   authTitle: {
     color: colors.warnText,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
+    flex: 1,
   },
   authText: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 4,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: spacing.xs,
   },
   formCard: {
-    marginTop: 16,
+    marginTop: spacing.lg,
     alignSelf: 'stretch',
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: 16,
+    borderRadius: radii.card,
+    padding: spacing.lg,
   },
   formTitle: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-    marginBottom: 10,
+    marginBottom: spacing.sm,
   },
   resultsHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 14,
+    gap: spacing.md,
+    marginBottom: spacing.lg,
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 19,
+    fontWeight: '800',
   },
   sectionSubtitle: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     marginTop: 3,
   },
   retryChip: {
-    backgroundColor: colors.accentDark,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   retryChipText: {
-    color: colors.accent,
+    color: colors.text,
     fontSize: 12,
     fontWeight: '800',
   },
   list: {
-    gap: 10,
+    gap: spacing.md,
   },
   deviceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 12,
+    padding: spacing.md,
   },
   deviceIcon: {
     width: 46,
     height: 46,
-    borderRadius: 16,
-    backgroundColor: colors.accentDark,
+    borderRadius: radii.input,
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  deviceEmoji: {
-    fontSize: 22,
+    borderColor: colors.border,
   },
   deviceName: {
     color: colors.text,
@@ -704,22 +750,24 @@ const styles = StyleSheet.create({
     marginTop: 6,
     flexWrap: 'wrap',
   },
-  chevron: {
-    color: colors.accent,
-    fontSize: 26,
-    fontWeight: '700',
-  },
   emptyCard: {
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 20,
+    padding: spacing.xl,
     alignItems: 'center',
   },
-  emptyEmoji: {
-    fontSize: 36,
-    marginBottom: 8,
+  emptyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
   emptyTitle: {
     color: colors.text,
@@ -728,92 +776,92 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: spacing.xs,
   },
   manualToggle: {
-    paddingVertical: 14,
+    paddingVertical: spacing.lg,
     alignItems: 'center',
   },
   manualToggleText: {
-    color: colors.accent,
-    fontSize: 12,
+    color: colors.silver,
+    fontSize: 13,
     fontWeight: '700',
   },
   manualRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
     alignItems: 'center',
   },
   selectedCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    padding: 14,
-    marginBottom: 16,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
   },
   fieldLabel: {
     color: colors.muted,
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 14,
+    marginTop: spacing.lg,
     marginBottom: 7,
   },
   wrapRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   iconChoice: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 10,
+    borderRadius: radii.input,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
-    minWidth: 74,
+    minWidth: 78,
   },
   iconChoiceActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentDark,
-  },
-  iconChoiceEmoji: {
-    fontSize: 20,
+    borderColor: colors.silver,
+    backgroundColor: colors.surfaceHigher,
   },
   iconChoiceText: {
     color: colors.muted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    marginTop: 3,
+    marginTop: 4,
+  },
+  iconChoiceTextActive: {
+    color: colors.text,
   },
   pairActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 20,
+    gap: spacing.sm,
+    marginTop: spacing.xl,
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
     borderColor: colors.danger,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: radii.input,
+    padding: spacing.md,
   },
   tinyHint: {
-    color: colors.faint,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 10,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.sm,
   },
 });
