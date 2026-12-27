@@ -46,8 +46,14 @@ EXPO_PUBLIC_DEVICE_TOPICS=saklar1,saklar2
 
 - `EXPO_PUBLIC_MQTT_WS_URL`, `EXPO_PUBLIC_MQTT_USERNAME`, `EXPO_PUBLIC_MQTT_PASSWORD` mengisi form
   koneksi.
-- `EXPO_PUBLIC_DEVICE_TOPICS` (pisahkan dengan koma) otomatis ditambahkan sebagai perangkat setelah
-  tersambung.
+- `EXPO_PUBLIC_DEVICE_TOPICS` (pisahkan dengan koma) hanya opsional: jika diisi, topic tersebut
+  langsung ditambahkan setelah tersambung. **Jika tidak diisi**, app otomatis menjalankan
+  `discover()` setelah tersambung — perangkat OpenBeken ditemukan lewat retained `<topic>/connected`
+  dan perangkat Tasmota lewat `tasmota/discovery/+/config`. Tombol **Cari perangkat (3 detik)** juga
+  bisa dipakai kapan saja.
+- Discovery bergantung pada pesan discovery yang di-retain/published perangkat. Jika perangkat tidak
+  mengirim pesan discovery (mis. `<topic>/connected` tidak retained), tambahkan topic-nya manual
+  atau isi `EXPO_PUBLIC_DEVICE_TOPICS`.
 - Variabel `EXPO_PUBLIC_*` di-inline Expo saat bundling; restart Metro (`npm start -- --clear`) setelah
   mengubah `.env`. Jangan commit kredensial asli.
 

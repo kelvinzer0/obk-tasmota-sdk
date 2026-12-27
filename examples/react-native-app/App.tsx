@@ -23,27 +23,31 @@ export default function App() {
   const [topic, setTopic] = useState(defaultTopics[0] ?? '');
   const [expanded, setExpanded] = useState<string | null>(null);
   const devices = Object.values(mqtt.devices);
-  const defaultsAttachedRef = useRef(false);
+  const autoSetupRef = useRef(false);
 
-  // Jika EXPO_PUBLIC_DEVICE_TOPICS diisi, daftarkan topic itu otomatis setelah tersambung.
+  // Setelah tersambung: pakai topic dari .env jika diisi, kalau tidak jalankan discovery otomatis.
   useEffect(() => {
     if (mqtt.status !== 'connected') {
-      defaultsAttachedRef.current = false;
+      autoSetupRef.current = false;
       return;
     }
-    if (defaultsAttachedRef.current || defaultTopics.length === 0) return;
-    defaultsAttachedRef.current = true;
+    if (autoSetupRef.current) return;
+    autoSetupRef.current = true;
     let cancelled = false;
     void (async () => {
-      for (const defaultTopic of defaultTopics) {
-        if (cancelled) return;
-        await mqtt.addDevice(defaultTopic);
+      if (defaultTopics.length > 0) {
+        for (const defaultTopic of defaultTopics) {
+          if (cancelled) return;
+          await mqtt.addDevice(defaultTopic);
+        }
+      } else {
+        await mqtt.discover();
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [mqtt.status, mqtt.addDevice]);
+  }, [mqtt.status, mqtt.addDevice, mqtt.discover]);
 
   const handleAdd = async () => {
     const value = topic.trim();
