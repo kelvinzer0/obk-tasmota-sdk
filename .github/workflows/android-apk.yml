@@ -36,8 +36,9 @@ jobs:
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      # SDK khusus di workspace supaya seluruh isinya milik runner dan aman di-cache.
+      ANDROID_HOME: ${{ github.workspace }}/.android-sdk
+      ANDROID_SDK_ROOT: ${{ github.workspace }}/.android-sdk
       ANDROID_SDK_PACKAGES: 'platform-tools platforms;android-36 platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006'
     defaults:
       run:
@@ -61,25 +62,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Cache komponen SDK/NDK yang diunduh. Ganti versi key jika daftar
-      # ANDROID_SDK_PACKAGES berubah supaya cache lama tidak dipakai.
+      - name: Prepare Android SDK directory
+        run: mkdir -p "$ANDROID_HOME"
+
+      # Cache seluruh SDK/NDK yang diunduh. Ganti versi key jika daftar
+      # ANDROID_SDK_PACKAGES atau cmdline-tools berubah.
       - name: Cache Android SDK
         uses: actions/cache@v6
         with:
-          path: |
-            ${{ env.ANDROID_HOME }}/cmdline-tools
-            ${{ env.ANDROID_HOME }}/platform-tools
-            ${{ env.ANDROID_HOME }}/platforms/android-36
-            ${{ env.ANDROID_HOME }}/platforms/android-37.0
-            ${{ env.ANDROID_HOME }}/build-tools/37.0.0
-            ${{ env.ANDROID_HOME }}/ndk/27.1.12297006
-          key: android-sdk-${{ runner.os }}-v1-cmdline22-api36-api37.0-bt37.0.0-ndk27.1.12297006
+          path: ${{ env.ANDROID_HOME }}
+          key: android-sdk-${{ runner.os }}-v2-cmdline22-api36-api37.0-bt37.0.0-ndk27.1.12297006
           restore-keys: |
-            android-sdk-${{ runner.os }}-v1-
+            android-sdk-${{ runner.os }}-v2-
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
+          cmdline-tools-version: '15859902'
           packages: ${{ env.ANDROID_SDK_PACKAGES }}
 
       - name: Build SDK
