@@ -54,6 +54,8 @@ export function describeTrigger(trigger: AutomationTrigger, devices: PairedDevic
       return `${nameForTopic(devices, trigger.deviceTopic)} ${
         trigger.state === 'ON' ? 'menyala' : 'mati'
       }`;
+    case 'completion':
+      return `Daya ${nameForTopic(devices, trigger.deviceTopic)} di bawah ${trigger.threshold} W selama ${trigger.minutes} menit`;
     default:
       return '';
   }
@@ -119,4 +121,11 @@ export function localWeatherSummary(tempC?: number): {
   const label = hour >= 6 && hour < 18 ? 'Cerah berawan' : 'Malam cerah';
   const temp = tempC !== undefined ? `${Math.round(tempC)}°C` : null;
   return { icon, label, temp };
+}
+
+
+export function formatRupiah(amount: number): string {
+  if (!Number.isFinite(amount)) return 'Rp 0';
+  const rounded = Math.round(Math.max(0, amount));
+  return `Rp ${String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 }

@@ -16,6 +16,7 @@ import {
   Power,
   ShieldAlert,
   Sunset,
+  Timer,
   TriangleAlert,
   Zap,
 } from 'lucide-react-native';
@@ -434,7 +435,7 @@ export function TimerModal({
     <FullScreenModal
       visible={visible}
       title="Tambah Timer"
-      subtitle="Hitung mundur untuk perangkat"
+      subtitle="Timer ditulis ke firmware perangkat"
       onClose={onClose}
       footer={<Button label="Mulai Timer" tone="primary" onPress={save} />}
     >
@@ -480,7 +481,8 @@ export function TimerModal({
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <Text style={styles.hint}>
-        Timer berjalan selama aplikasi aktif dan terhubung ke broker MQTT.
+        Timer ditulis ke firmware perangkat dan tetap berjalan saat aplikasi ditutup. Aplikasi hanya
+        menampilkan sisa waktu; jika perangkat restart, timer dianggap hilang dan akan diberitahukan.
       </Text>
     </FullScreenModal>
   );
@@ -507,6 +509,9 @@ export function AutomationModal({
   const [threshold, setThreshold] = useState('100');
   const [stateTopic, setStateTopic] = useState('');
   const [stateValue, setStateValue] = useState<'ON' | 'OFF'>('ON');
+  const [completionTopic, setCompletionTopic] = useState('');
+  const [completionThreshold, setCompletionThreshold] = useState('5');
+  const [completionMinutes, setCompletionMinutes] = useState('3');
   const [actionType, setActionType] = useState<'device' | 'notify'>('device');
   const [targetTopic, setTargetTopic] = useState('');
   const [targetAction, setTargetAction] = useState<SceneActionKind>('OFF');
@@ -524,6 +529,11 @@ export function AutomationModal({
     setThreshold(trigger?.type === 'power' ? String(trigger.threshold) : '100');
     setStateTopic(trigger?.type === 'state' ? trigger.deviceTopic : devices[0]?.topic ?? '');
     setStateValue(trigger?.type === 'state' ? trigger.state : 'ON');
+    setCompletionTopic(
+      trigger?.type === 'completion' ? trigger.deviceTopic : devices[0]?.topic ?? '',
+    );
+    setCompletionThreshold(trigger?.type === 'completion' ? String(trigger.threshold) : '5');
+    setCompletionMinutes(trigger?.type === 'completion' ? String(trigger.minutes) : '3');
     const action = rule?.action;
     setActionType(action?.type === 'notify' ? 'notify' : 'device');
     setTargetTopic(action?.type === 'device' ? action.deviceTopic : devices[0]?.topic ?? '');
@@ -557,12 +567,33 @@ export function AutomationModal({
         return;
       }
       trigger = { type: 'power', deviceTopic: powerTopic, operator: powerOp, threshold: value };
-    } else {
+    } else if (triggerType === 'state') {
       if (!stateTopic) {
         setError('Pilih perangkat untuk pemicu status');
         return;
       }
       trigger = { type: 'state', deviceTopic: stateTopic, state: stateValue };
+    } else {
+      if (!completionTopic) {
+        setError('Pilih perangkat untuk deteksi selesai');
+        return;
+      }
+      const thresholdValue = Number(completionThreshold.replace(',', '.'));
+      const minutesValue = Number(completionMinutes.replace(',', '.'));
+      if (!Number.isFinite(thresholdValue) || thresholdValue < 0) {
+        setError('Ambang daya rendah harus berupa angka Watt');
+        return;
+      }
+      if (!Number.isFinite(minutesValue) || minutesValue < 1 || minutesValue > 1440) {
+        setError('Durasi daya rendah harus 1–1440 menit');
+        return;
+      }
+      trigger = {
+        type: 'completion',
+        deviceTopic: completionTopic,
+        threshold: thresholdValue,
+        minutes: Math.round(minutesValue),
+      };
     }
 
     let action: AutomationAction;
@@ -636,6 +667,12 @@ export function AutomationModal({
           active={triggerType === 'state'}
           onPress={() => setTriggerType('state')}
         />
+        <Chip
+          label="Selesai (daya rendah)"
+          icon={chipIcon(Timer)}
+          active={triggerType === 'completion'}
+          onPress={() => setTriggerType('completion')}
+        />
       </View>
 
       {triggerType === 'time' ? (
@@ -690,6 +727,33 @@ export function AutomationModal({
             <Chip label="Saat menyala" active={stateValue === 'ON'} onPress={() => setStateValue('ON')} />
             <Chip label="Saat mati" active={stateValue === 'OFF'} onPress={() => setStateValue('OFF')} />
           </View>
+        </View>
+      ) : null}
+
+      {triggerType === 'completion' ? (
+        <View style={styles.inlineCard}>
+          <Text style={styles.fieldLabel}>Perangkat yang dipantau (mis. penanak nasi / mesin cuci)</Text>
+          {deviceChips(completionTopic, setCompletionTopic)}
+          <Text style={styles.fieldLabel}>Ambang daya rendah (Watt)</Text>
+          <Input
+            value={completionThreshold}
+            onChangeText={setCompletionThreshold}
+            placeholder="5"
+            keyboardType="numeric"
+          />
+          <Text style={styles.fieldLabel}>Daya rendah selama (menit)</Text>
+          <Input
+            value={completionMinutes}
+            onChangeText={setCompletionMinutes}
+            placeholder="3"
+            keyboardType="numeric"
+            maxLength={4}
+          />
+          <Text style={styles.hint}>
+            Notifikasi dikirim setelah daya berada di bawah ambang selama durasi tersebut. Pemantauan
+            berjalan saat aplikasi terbuka &amp; terhubung; untuk selalu aktif perlu rule di perangkat
+            atau server kecil di sebelah broker.
+          </Text>
         </View>
       ) : null}
 
@@ -802,8 +866,8 @@ export function QrModal({
             Broker: {config.broker.url || 'belum diatur'}
           </Text>
           <Text style={styles.qrHint}>
-            Pindai QR ini di ponsel lain dengan pemindai QR, lalu tempel JSON hasilnya di Saya →
-            Backup &amp; Pulihkan untuk berbagi perangkat dan akses broker.
+            Di ponsel lain buka Saya → Backup → Pulihkan → Pindai QR untuk memulihkan perangkat dan
+            akses broker.
           </Text>
         </>
       )}

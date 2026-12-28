@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import {
+  ChevronDown,
+  ChevronRight,
   CircleHelp,
   Cloud,
   Database,
@@ -13,15 +17,49 @@ import {
   RadioTower,
   ShieldAlert,
   Trash2,
+  Zap,
 } from 'lucide-react-native';
 import { colors, radii, spacing } from '../theme';
-import type { AppConfig, BrokerConfig } from '../types';
+import { dateKey, type AppConfig, type AppPreferences, type BrokerConfig } from '../types';
 import { buildBackupJson, parseImportedConfig } from '../storage';
 import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
-import { Button, Card, Chip, Input, Pill } from '../components/ui';
+import { parseBrokerUrl, type BrokerProtocol } from '../mqttTcp';
+import { formatRupiah } from '../format';
+import { Button, Card, Chip, Input, Pill, SettingRow, ToggleSwitch } from '../components/ui';
 import { Pager } from '../components/Pager';
+import { EditSheet, SheetInput } from '../components/EditSheet';
+import { QrScannerModal } from '../components/QrScannerModal';
 
 const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
+
+const PROTOCOLS: { key: BrokerProtocol; label: string; port: number }[] = [
+  { key: 'mqtt', label: 'mqtt://', port: 1883 },
+  { key: 'mqtts', label: 'mqtts://', port: 8883 },
+  { key: 'ws', label: 'ws://', port: 80 },
+  { key: 'wss', label: 'wss://', port: 443 },
+];
+
+const protocolDefaultPort = (protocol: BrokerProtocol) =>
+  PROTOCOLS.find((item) => item.key === protocol)?.port ?? 1883;
+
+const parseBrokerParts = (url: string): { protocol: BrokerProtocol; host: string; port: string } => {
+  if (!url.trim()) return { protocol: 'mqtt', host: '', port: '1883' };
+  try {
+    const parsed = parseBrokerUrl(url);
+    return { protocol: parsed.protocol, host: parsed.host, port: String(parsed.port) };
+  } catch {
+    return { protocol: 'mqtt', host: url.trim(), port: '1883' };
+  }
+};
+
+const buildBrokerUrl = (protocol: BrokerProtocol, host: string, port: string) => {
+  const trimmed = host.trim();
+  const formattedHost =
+    trimmed.includes(':') && !trimmed.startsWith('[') ? `[${trimmed}]` : trimmed;
+  return `${protocol}://${formattedHost}:${port}`;
+};
+
+type SheetKind = 'house' | 'connection' | 'server' | 'account' | 'tariff' | 'va' | null;
 
 export function SettingsScreen({
   config,
@@ -31,6 +69,7 @@ export function SettingsScreen({
   onSaveBroker,
   onDisconnect,
   onUpdateHouseName,
+  onUpdatePreferences,
   onShowQr,
   onRestoreConfig,
   onResetAll,
@@ -42,37 +81,71 @@ export function SettingsScreen({
   onSaveBroker: (broker: BrokerConfig) => Promise<ConnectResult>;
   onDisconnect: () => void;
   onUpdateHouseName: (name: string) => void;
+  onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
   onShowQr: () => void;
   onRestoreConfig: (config: AppConfig) => Promise<void>;
   onResetAll: () => Promise<void>;
 }) {
-  const insets = useSafeAreaInsets();
-  const [houseName, setHouseName] = useState(config.houseName);
+  const initial = parseBrokerParts(config.broker.url);
   const [mode, setMode] = useState<'local' | 'cloud'>(config.broker.mode);
-  const [url, setUrl] = useState(config.broker.url);
+  const [protocol, setProtocol] = useState<BrokerProtocol>(initial.protocol);
+  const [host, setHost] = useState(initial.host);
+  const [port, setPort] = useState(initial.port);
   const [username, setUsername] = useState(config.broker.username);
   const [password, setPassword] = useState(config.broker.password);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showBrokerHelp, setShowBrokerHelp] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [showBrokerAdvanced, setShowBrokerAdvanced] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [brokerMessage, setBrokerMessage] = useState<string | null>(null);
   const [brokerMessageOk, setBrokerMessageOk] = useState(false);
-  const [showExport, setShowExport] = useState(false);
-  const [importText, setImportText] = useState('');
+
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [houseDraft, setHouseDraft] = useState(config.houseName);
+  const [houseError, setHouseError] = useState<string | null>(null);
+  const [modeDraft, setModeDraft] = useState<'local' | 'cloud'>(config.broker.mode);
+  const [hostDraft, setHostDraft] = useState(initial.host);
+  const [portDraft, setPortDraft] = useState(initial.port);
+  const [hostError, setHostError] = useState<string | null>(null);
+  const [portError, setPortError] = useState<string | null>(null);
+  const [userDraft, setUserDraft] = useState(config.broker.username);
+  const [passDraft, setPassDraft] = useState(config.broker.password);
+  const [showPassDraft, setShowPassDraft] = useState(false);
+  const [tariffDraft, setTariffDraft] = useState(
+    config.preferences.tariffPerKwh ? String(config.preferences.tariffPerKwh) : '',
+  );
+  const [tariffError, setTariffError] = useState<string | null>(null);
+  const [vaDraft, setVaDraft] = useState(
+    config.preferences.powerLimitVa ? String(config.preferences.powerLimitVa) : '',
+  );
+  const [vaError, setVaError] = useState<string | null>(null);
+
+  const [includePassword, setIncludePassword] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [pickBusy, setPickBusy] = useState(false);
   const [busyRestore, setBusyRestore] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<AppConfig | null>(null);
+  const [pendingSource, setPendingSource] = useState<string>('');
+  const [showAdvancedBackup, setShowAdvancedBackup] = useState(false);
+  const [showExportJson, setShowExportJson] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
-    setHouseName(config.houseName);
-  }, [config.houseName]);
-
-  useEffect(() => {
+    const parsed = parseBrokerParts(config.broker.url);
     setMode(config.broker.mode);
-    setUrl(config.broker.url);
+    setProtocol(parsed.protocol);
+    setHost(parsed.host);
+    setPort(parsed.port);
     setUsername(config.broker.username);
     setPassword(config.broker.password);
-  }, [config.broker]);
+  }, [
+    config.broker.mode,
+    config.broker.url,
+    config.broker.username,
+    config.broker.password,
+  ]);
 
   useEffect(() => {
     if (error) {
@@ -84,18 +157,136 @@ export function SettingsScreen({
   const connected = status === 'connected';
   const statusLabel = connected ? 'Tersambung' : status === 'connecting' ? 'Menyambung' : 'Terputus';
   const statusTone = connected ? 'success' : status === 'connecting' ? 'warn' : 'danger';
+  const tariff = config.preferences.tariffPerKwh;
+  const powerLimit = config.preferences.powerLimitVa;
+
+  const openSheet = (kind: Exclude<SheetKind, null>) => {
+    setSheet(kind);
+    if (kind === 'house') {
+      setHouseDraft(config.houseName);
+      setHouseError(null);
+    } else if (kind === 'connection') {
+      setModeDraft(mode);
+    } else if (kind === 'server') {
+      setHostDraft(host);
+      setPortDraft(port);
+      setHostError(null);
+      setPortError(null);
+    } else if (kind === 'account') {
+      setUserDraft(username);
+      setPassDraft(password);
+      setShowPassDraft(false);
+    } else if (kind === 'tariff') {
+      setTariffDraft(tariff ? String(tariff) : '');
+      setTariffError(null);
+    } else if (kind === 'va') {
+      setVaDraft(powerLimit ? String(powerLimit) : '');
+      setVaError(null);
+    }
+  };
+
+  const closeSheet = () => {
+    setSheet(null);
+    setHostError(null);
+    setPortError(null);
+    setHouseError(null);
+    setTariffError(null);
+    setVaError(null);
+  };
+
+  const saveHouseName = () => {
+    const next = houseDraft.trim();
+    if (!next) {
+      setHouseError('Nama rumah tidak boleh kosong.');
+      return;
+    }
+    onUpdateHouseName(next);
+    closeSheet();
+  };
+
+  const saveServer = () => {
+    const nextHost = hostDraft.trim();
+    const nextPort = portDraft.trim();
+    const portNumber = Number(nextPort);
+    let valid = true;
+    if (!nextHost) {
+      setHostError('Host broker wajib diisi.');
+      valid = false;
+    } else if (/\s|\/|:\/\//.test(nextHost)) {
+      setHostError('Isi host saja tanpa mqtt:// atau garis miring.');
+      valid = false;
+    } else {
+      setHostError(null);
+    }
+    if (!/^\d+$/.test(nextPort) || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+      setPortError('Port harus angka 1–65535.');
+      valid = false;
+    } else {
+      setPortError(null);
+    }
+    if (!valid) return;
+    setHost(nextHost);
+    setPort(String(portNumber));
+    closeSheet();
+  };
+
+  const saveAccount = () => {
+    setUsername(userDraft.trim());
+    setPassword(passDraft);
+    setAccountError(null);
+    closeSheet();
+  };
+
+  const saveTariff = () => {
+    const raw = tariffDraft.trim().replace(',', '.');
+    if (!raw) {
+      onUpdatePreferences({ tariffPerKwh: undefined });
+      closeSheet();
+      return;
+    }
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) {
+      setTariffError('Tarif harus angka lebih dari 0.');
+      return;
+    }
+    onUpdatePreferences({ tariffPerKwh: value });
+    closeSheet();
+  };
+
+  const saveVa = () => {
+    const raw = vaDraft.trim();
+    if (!raw) {
+      onUpdatePreferences({ powerLimitVa: undefined });
+      closeSheet();
+      return;
+    }
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isFinite(value) || value < 1 || value > 1_000_000) {
+      setVaError('Batas daya harus angka 1–1.000.000 VA.');
+      return;
+    }
+    onUpdatePreferences({ powerLimitVa: Math.round(value) });
+    closeSheet();
+  };
 
   const connectBroker = async () => {
-    if (!url.trim()) {
-      setBrokerMessage('Alamat broker MQTT belum diisi.');
+    if (!host.trim()) {
+      setBrokerMessage('Host broker belum diisi. Buka baris Server.');
+      setBrokerMessageOk(false);
+      return;
+    }
+    const portNumber = Number(port);
+    if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+      setBrokerMessage('Port broker harus angka 1–65535. Buka baris Server.');
       setBrokerMessageOk(false);
       return;
     }
     setConnecting(true);
     setBrokerMessage(null);
+    setAccountError(null);
     const next: BrokerConfig = {
       mode,
-      url: url.trim(),
+      url: buildBrokerUrl(protocol, host, String(portNumber)),
       username: username.trim(),
       password,
     };
@@ -105,23 +296,123 @@ export function SettingsScreen({
       setBrokerMessage('Tersambung ke broker MQTT.');
       setBrokerMessageOk(true);
     } else {
-      setBrokerMessage(
-        result.authRequired
-          ? 'Broker memerlukan autentikasi. Masukkan username dan password yang benar.'
-          : result.error ?? 'Gagal tersambung ke broker MQTT.',
-      );
+      if (result.authRequired) {
+        setAccountError('Username atau password MQTT salah. Ketuk baris Akun untuk memperbaiki.');
+      }
+      setBrokerMessage(result.error ?? 'Gagal tersambung ke broker MQTT.');
       setBrokerMessageOk(false);
     }
   };
 
-  const saveHouseName = () => {
-    const next = houseName.trim();
-    if (!next) return;
-    onUpdateHouseName(next);
+  const changeProtocol = (next: BrokerProtocol) => {
+    const oldDefault = String(protocolDefaultPort(protocol));
+    if (port === oldDefault) setPort(String(protocolDefaultPort(next)));
+    setProtocol(next);
+  };
+
+  const exportBackup = async () => {
+    setExportBusy(true);
+    setBackupMessage(null);
+    try {
+      const json = buildBackupJson(config, { includePassword });
+      const filename = `rumah-${dateKey(new Date())}.json`;
+      const file = new File(Paths.cache, filename);
+      if (file.exists) file.delete();
+      file.create({ overwrite: true });
+      await file.write(json);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Simpan / Bagikan file backup rumah',
+          UTI: 'public.json',
+        });
+        setBackupError(false);
+        setBackupMessage(`File ${filename} siap disimpan atau dibagikan.`);
+      } else {
+        setBackupError(false);
+        setBackupMessage(`Berbagi file tidak tersedia di perangkat ini. File ada di ${file.uri}`);
+      }
+    } catch (err) {
+      setBackupError(true);
+      setBackupMessage(err instanceof Error ? err.message : 'Gagal membuat file backup');
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const processImportedText = (text: string, sourceLabel: string) => {
+    let parsed: AppConfig;
+    try {
+      parsed = parseImportedConfig(text, config);
+    } catch (err) {
+      setPendingRestore(null);
+      setPendingSource('');
+      setBackupError(true);
+      setBackupMessage(err instanceof Error ? err.message : 'Backup tidak valid');
+      return;
+    }
+    setPendingRestore(parsed);
+    setPendingSource(sourceLabel);
+    setBackupError(false);
+    setBackupMessage(null);
+  };
+
+  const pickBackupFile = async () => {
+    setPickBusy(true);
+    setBackupMessage(null);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset) throw new Error('File backup tidak ditemukan');
+      const file = new File(asset.uri);
+      const text = await file.text();
+      processImportedText(text, asset.name ? `file ${asset.name}` : 'file');
+    } catch (err) {
+      setPendingRestore(null);
+      setBackupError(true);
+      setBackupMessage(err instanceof Error ? err.message : 'Gagal membaca file backup');
+    } finally {
+      setPickBusy(false);
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!pendingRestore) return;
+    setBusyRestore(true);
+    try {
+      const parsed = pendingRestore;
+      await onRestoreConfig(parsed);
+      if (!parsed.broker.password) {
+        Alert.alert(
+          'Password broker belum diisi',
+          'Backup tidak menyertakan password broker dan belum ada password tersimpan. Buka tab Broker → Akun untuk mengisinya.',
+          [{ text: 'Mengerti' }],
+        );
+      }
+      setPendingRestore(null);
+      setPendingSource('');
+      setImportText('');
+      setBackupError(false);
+      setBackupMessage(
+        parsed.broker.password
+          ? 'Backup berhasil dipulihkan.'
+          : 'Backup berhasil dipulihkan. File tidak berisi password broker; isi di tab Broker jika diperlukan.',
+      );
+    } catch (err) {
+      setBackupError(true);
+      setBackupMessage(err instanceof Error ? err.message : 'Gagal memulihkan backup');
+    } finally {
+      setBusyRestore(false);
+    }
   };
 
   const copyBackup = async () => {
-    await Clipboard.setStringAsync(buildBackupJson(config));
+    await Clipboard.setStringAsync(buildBackupJson(config, { includePassword }));
     setBackupError(false);
     setBackupMessage('JSON backup disalin ke clipboard.');
   };
@@ -136,46 +427,11 @@ export function SettingsScreen({
       }
       setImportText(text);
       setBackupError(false);
-      setBackupMessage('Teks dari clipboard dimasukkan. Tekan Pulihkan Pengaturan untuk menerapkan.');
+      setBackupMessage('Teks dari clipboard dimasukkan. Tekan Pulihkan Pengaturan untuk melihat ringkasan.');
     } catch {
       setBackupError(true);
       setBackupMessage('Gagal membaca clipboard.');
     }
-  };
-
-  const restoreBackup = () => {
-    let parsed: AppConfig;
-    try {
-      parsed = parseImportedConfig(importText, config);
-    } catch (err) {
-      setBackupError(true);
-      setBackupMessage(err instanceof Error ? err.message : 'Backup tidak valid');
-      return;
-    }
-    Alert.alert(
-      'Pulihkan pengaturan?',
-      `Backup berisi ${parsed.devices.length} perangkat dan ${parsed.scenes.length} skenario. Pengaturan saat ini akan diganti.`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Pulihkan',
-          onPress: () => {
-            setBusyRestore(true);
-            void onRestoreConfig(parsed)
-              .then(() => {
-                setBackupError(false);
-                setBackupMessage('Backup berhasil dipulihkan.');
-                setImportText('');
-              })
-              .catch((err) => {
-                setBackupError(true);
-                setBackupMessage(err instanceof Error ? err.message : 'Gagal memulihkan backup');
-              })
-              .finally(() => setBusyRestore(false));
-          },
-        },
-      ],
-    );
   };
 
   const resetAll = () => {
@@ -195,16 +451,20 @@ export function SettingsScreen({
     );
   };
 
+  const accountValue = username
+    ? `${username}${password ? ' • password tersimpan' : ' • tanpa password'}`
+    : password
+      ? 'Tanpa username • password tersimpan'
+      : 'Belum diisi';
+  const brokerUrlPreview = host.trim() ? buildBrokerUrl(protocol, host, port) : 'Belum diisi';
+
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Saya</Text>
       </View>
 
-      <Pager
-        tabs={['Rumah', 'Broker', 'Bagikan', 'Backup']}
-        contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
-      >
+      <Pager tabs={['Rumah', 'Broker', 'Bagikan', 'Backup']}>
         <View>
           <Card style={styles.card}>
             <View style={styles.profileBlock}>
@@ -212,25 +472,48 @@ export function SettingsScreen({
                 <House size={21} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.profileLabel}>Nama rumah</Text>
-                <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
-                <View style={styles.inlineForm}>
-                  <Input
-                    value={houseName}
-                    onChangeText={setHouseName}
-                    placeholder="Rumah Saya"
-                    maxLength={32}
-                    style={styles.flex}
-                  />
-                  <Button
-                    label="Simpan"
-                    tone="primary"
-                    disabled={!houseName.trim() || houseName.trim() === config.houseName}
-                    onPress={saveHouseName}
-                  />
-                </View>
+                <Text style={styles.profileLabel}>Identitas rumah</Text>
+                <Text style={styles.profileHint}>Nama tampil di Beranda dan QR berbagi</Text>
+                <SettingRow
+                  label="Nama rumah"
+                  value={config.houseName}
+                  onPress={() => openSheet('house')}
+                  last
+                />
               </View>
             </View>
+          </Card>
+
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
+                <Zap size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>Energi & Pengaman</Text>
+                <Text style={styles.cardSub}>Perkiraan biaya listrik dan peringatan daya</Text>
+              </View>
+            </View>
+            <SettingRow
+              label="Tarif listrik"
+              value={tariff ? `${formatRupiah(tariff)}/kWh` : 'Belum diatur'}
+              onPress={() => openSheet('tariff')}
+            />
+            <SettingRow
+              label="Batas daya rumah"
+              value={powerLimit ? `${powerLimit} VA` : 'Belum diatur'}
+              onPress={() => openSheet('va')}
+              last
+            />
+            <Text style={styles.energyNote}>
+              Perkiraan VA dihitung hanya dari perangkat yang terpantau, bukan pengganti MCB. Peringatan
+              muncul saat pemakaian mencapai 80% batas.
+            </Text>
+            <Text style={styles.energyNote}>
+              Peringatan daya dan deteksi selesai hanya berjalan saat aplikasi terbuka dan terhubung.
+              Untuk pemantauan selalu aktif, gunakan rule di perangkat atau server kecil di sebelah
+              broker.
+            </Text>
           </Card>
         </View>
 
@@ -247,96 +530,75 @@ export function SettingsScreen({
               <Pill label={statusLabel} tone={statusTone} />
             </View>
 
-            <View style={styles.chipRow}>
-              <Chip
-                label="Lokal / LAN"
-                icon={<House size={14} color={colors.muted} strokeWidth={2} />}
-                active={mode === 'local'}
-                onPress={() => setMode('local')}
-              />
-              <Chip
-                label="Cloud MQTT"
-                icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
-                active={mode === 'cloud'}
-                onPress={() => setMode('cloud')}
-              />
-            </View>
-
-            <View style={styles.fieldLabelRow}>
-              <Text style={[styles.label, styles.labelInline]}>Alamat broker MQTT</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Contoh alamat broker MQTT"
-                accessibilityState={{ expanded: showBrokerHelp }}
-                onPress={() => setShowBrokerHelp((value) => !value)}
-                style={({ pressed }) => [styles.helpButton, pressed && { opacity: 0.7 }]}
-              >
-                <CircleHelp
-                  size={19}
-                  color={showBrokerHelp ? colors.text : colors.muted}
-                  strokeWidth={2}
-                />
-              </Pressable>
-            </View>
-            <Input
-              value={url}
-              onChangeText={setUrl}
-              placeholder="Alamat broker MQTT"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              editable={status !== 'connecting'}
+            <SettingRow
+              label="Koneksi"
+              value={mode === 'cloud' ? 'Cloud MQTT' : 'Lokal / LAN'}
+              onPress={() => openSheet('connection')}
             />
-            <Text style={styles.fieldHint}>
-              Perlu broker MQTT terpisah, misalnya Mosquitto.
-            </Text>
-            {showBrokerHelp ? (
-              <View style={styles.helpBox}>
-                <Text style={styles.helpTitle}>Contoh alamat broker</Text>
-                <Text style={styles.helpText}>MQTT TCP: mqtt://host:1883</Text>
-                <Text style={styles.helpText}>TLS: mqtts://host:8883</Text>
-                <Text style={styles.helpText}>WebSocket: ws://host:9001</Text>
+            <SettingRow
+              label="Server"
+              value={`${host || 'Belum diisi'}:${port || '—'}`}
+              onPress={() => openSheet('server')}
+            />
+            <SettingRow
+              label="Akun"
+              value={accountValue}
+              onPress={() => openSheet('account')}
+              last
+            />
+            {accountError ? <Text style={styles.rowError}>{accountError}</Text> : null}
+            <Text style={styles.fieldHint}>Perlu broker MQTT terpisah, misalnya Mosquitto.</Text>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showBrokerAdvanced }}
+              onPress={() => setShowBrokerAdvanced((value) => !value)}
+              style={({ pressed }) => [styles.advancedHeader, pressed && { opacity: 0.7 }]}
+            >
+              {showBrokerAdvanced ? (
+                <ChevronDown size={18} color={colors.muted} strokeWidth={2.2} />
+              ) : (
+                <ChevronRight size={18} color={colors.muted} strokeWidth={2.2} />
+              )}
+              <Text style={styles.advancedTitle}>Lanjutan</Text>
+              <Text style={styles.advancedSummary}>{protocol}://</Text>
+            </Pressable>
+
+            {showBrokerAdvanced ? (
+              <View style={styles.advancedBox}>
+                <Text style={styles.label}>Protokol broker</Text>
+                <View style={styles.chipRow}>
+                  {PROTOCOLS.map((item) => (
+                    <Chip
+                      key={item.key}
+                      label={item.label}
+                      active={protocol === item.key}
+                      onPress={() => changeProtocol(item.key)}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.fieldHint}>Alamat tersusun otomatis: {brokerUrlPreview}</Text>
+                <View style={styles.helpBox}>
+                  <View style={styles.helpHead}>
+                    <CircleHelp size={17} color={colors.muted} strokeWidth={2} />
+                    <Text style={styles.helpTitle}>Contoh alamat broker</Text>
+                  </View>
+                  <Text style={styles.helpText}>MQTT TCP: mqtt://host:1883</Text>
+                  <Text style={styles.helpText}>TLS: mqtts://host:8883</Text>
+                  <Text style={styles.helpText}>WebSocket: ws://host:9001</Text>
+                  <Text style={styles.helpText}>WebSocket TLS: wss://host:443</Text>
+                </View>
               </View>
             ) : null}
 
-            <Text style={styles.label}>Username MQTT (opsional)</Text>
-            <Input
-              value={username}
-              onChangeText={setUsername}
-              placeholder="Username broker"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={status !== 'connecting'}
-            />
-            <Text style={styles.label}>Password MQTT (opsional)</Text>
-            <Input
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Password broker"
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry={!showPassword}
-              editable={status !== 'connecting'}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showPassword }}
-              onPress={() => setShowPassword((v) => !v)}
-              style={({ pressed }) => [styles.showPass, pressed && { opacity: 0.7 }]}
-            >
-              {showPassword ? (
-                <EyeOff size={15} color={colors.silver} strokeWidth={2} />
-              ) : (
-                <Eye size={15} color={colors.silver} strokeWidth={2} />
-              )}
-              <Text style={styles.showPassText}>
-                {showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-              </Text>
-            </Pressable>
-
             {brokerMessage ? (
               <View style={[styles.messageBox, brokerMessageOk ? styles.messageOk : styles.messageErr]}>
-                <Text style={[styles.messageText, brokerMessageOk ? styles.messageTextOk : styles.messageTextErr]}>
+                <Text
+                  style={[
+                    styles.messageText,
+                    brokerMessageOk ? styles.messageTextOk : styles.messageTextErr,
+                  ]}
+                >
                   {brokerMessage}
                 </Text>
               </View>
@@ -382,8 +644,8 @@ export function SettingsScreen({
             </View>
             <Text style={styles.bodyText}>
               Tampilkan QR berisi konfigurasi rumah lokal (perangkat, skenario, dan kredensial broker).
-              Pindai QR di ponsel lain, lalu tempel JSON hasil pindaian di Backup &amp; Pulihkan untuk
-              berbagi akses tanpa login cloud.
+              Pindai QR di ponsel lain melalui Saya → Backup → Pulihkan → Pindai QR untuk berbagi akses
+              tanpa login cloud.
             </Text>
             <View style={styles.qrNotice}>
               <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
@@ -406,56 +668,180 @@ export function SettingsScreen({
                 <Database size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Backup & Pulihkan</Text>
-                <Text style={styles.cardSub}>Simpan pengaturan sebagai JSON lokal</Text>
+                <Text style={styles.cardTitle}>Cadangkan</Text>
+                <Text style={styles.cardSub}>
+                  {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
+                  {config.automations.length} otomasi
+                </Text>
               </View>
             </View>
+            <View style={styles.switchRow}>
+              <View style={styles.flex}>
+                <Text style={styles.switchLabel}>Sertakan password broker</Text>
+                <Text style={styles.switchHint}>Default mati agar file lebih aman dibagikan.</Text>
+              </View>
+              <ToggleSwitch value={includePassword} onValueChange={setIncludePassword} />
+            </View>
+            <Button
+              label={exportBusy ? 'Menyiapkan file...' : 'Simpan / Bagikan file'}
+              tone="primary"
+              loading={exportBusy}
+              disabled={exportBusy}
+              onPress={() => void exportBackup()}
+              style={{ marginTop: spacing.md }}
+            />
+          </Card>
 
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
+                <Database size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>Pulihkan</Text>
+                <Text style={styles.cardSub}>Pilih file backup atau pindai QR berbagi</Text>
+              </View>
+            </View>
             <View style={styles.buttonRow}>
               <Button
-                label={showExport ? 'Tutup JSON' : 'Lihat JSON Backup'}
+                label={pickBusy ? 'Membaca file...' : 'Pilih file'}
                 tone="secondary"
-                compact
-                onPress={() => setShowExport((v) => !v)}
+                loading={pickBusy}
+                disabled={pickBusy || busyRestore}
+                onPress={() => void pickBackupFile()}
+                style={styles.flex}
               />
-              <Button label="Salin Backup" tone="secondary" compact onPress={() => void copyBackup()} />
+              <Button
+                label="Pindai QR"
+                tone="secondary"
+                disabled={pickBusy || busyRestore}
+                onPress={() => setScannerOpen(true)}
+                style={styles.flex}
+              />
             </View>
 
-            {showExport ? (
-              <Input
-                value={buildBackupJson(config)}
-                editable={false}
-                multiline
-                style={styles.jsonBox}
-              />
+            {pendingRestore ? (
+              <View style={styles.previewBox}>
+                <Text style={styles.previewTitle}>
+                  Ringkasan backup{pendingSource ? ` (${pendingSource})` : ''}
+                </Text>
+                <Text style={styles.previewText}>
+                  Rumah: {pendingRestore.houseName}
+                </Text>
+                <Text style={styles.previewText}>
+                  Broker: {pendingRestore.broker.url || '(kosong)'}
+                </Text>
+                <Text style={styles.previewText}>
+                  Password broker: {pendingRestore.broker.password ? 'disertakan' : 'tidak disertakan'}
+                </Text>
+                <Text style={styles.previewText}>
+                  {pendingRestore.devices.length} perangkat • {pendingRestore.scenes.length} skenario •{' '}
+                  {pendingRestore.schedules.length} jadwal • {pendingRestore.timers.length} timer •{' '}
+                  {pendingRestore.automations.length} otomasi
+                </Text>
+                <Text style={styles.previewWarn}>
+                  Data saat ini akan diganti setelah konfirmasi. File rusak tidak akan mengubah data.
+                </Text>
+                <View style={styles.buttonRow}>
+                  <Button
+                    label="Batal"
+                    tone="secondary"
+                    disabled={busyRestore}
+                    onPress={() => {
+                      setPendingRestore(null);
+                      setPendingSource('');
+                    }}
+                    style={styles.flex}
+                  />
+                  <Button
+                    label={busyRestore ? 'Memulihkan...' : 'Pulihkan'}
+                    tone="primary"
+                    loading={busyRestore}
+                    disabled={busyRestore}
+                    onPress={() => void confirmRestore()}
+                    style={styles.flex}
+                  />
+                </View>
+              </View>
             ) : null}
 
-            <Text style={styles.label}>Tempel JSON backup untuk memulihkan</Text>
-            <Input
-              value={importText}
-              onChangeText={setImportText}
-              placeholder='{"version":1,"houseName":...}'
-              multiline
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.jsonInput}
-            />
-            <View style={styles.buttonRow}>
-              <Button label="Tempel Clipboard" tone="secondary" compact onPress={() => void pasteBackup()} />
-              <Button
-                label={busyRestore ? 'Memulihkan...' : 'Pulihkan Pengaturan'}
-                tone="primary"
-                compact
-                loading={busyRestore}
-                disabled={busyRestore || !importText.trim()}
-                onPress={restoreBackup}
-              />
-            </View>
             {backupMessage ? (
               <View style={[styles.messageBox, backupError ? styles.messageErr : styles.messageOk]}>
-                <Text style={[styles.messageText, backupError ? styles.messageTextErr : styles.messageTextOk]}>
+                <Text
+                  style={[
+                    styles.messageText,
+                    backupError ? styles.messageTextErr : styles.messageTextOk,
+                  ]}
+                >
                   {backupMessage}
                 </Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAdvancedBackup }}
+              onPress={() => setShowAdvancedBackup((value) => !value)}
+              style={({ pressed }) => [styles.advancedHeader, pressed && { opacity: 0.7 }]}
+            >
+              {showAdvancedBackup ? (
+                <ChevronDown size={18} color={colors.muted} strokeWidth={2.2} />
+              ) : (
+                <ChevronRight size={18} color={colors.muted} strokeWidth={2.2} />
+              )}
+              <Text style={styles.advancedTitle}>Lanjutan</Text>
+              <Text style={styles.advancedSummary}>JSON teks</Text>
+            </Pressable>
+
+            {showAdvancedBackup ? (
+              <View style={styles.advancedBox}>
+                <View style={styles.buttonRow}>
+                  <Button
+                    label={showExportJson ? 'Tutup JSON' : 'Lihat JSON'}
+                    tone="secondary"
+                    compact
+                    onPress={() => setShowExportJson((value) => !value)}
+                  />
+                  <Button
+                    label="Salin"
+                    tone="secondary"
+                    compact
+                    onPress={() => void copyBackup()}
+                  />
+                </View>
+                {showExportJson ? (
+                  <Input
+                    value={buildBackupJson(config, { includePassword })}
+                    editable={false}
+                    multiline
+                    style={styles.jsonBox}
+                  />
+                ) : null}
+                <Text style={styles.label}>Tempel JSON backup</Text>
+                <Input
+                  value={importText}
+                  onChangeText={setImportText}
+                  placeholder='{"version":1,"houseName":...}'
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.jsonInput}
+                />
+                <View style={styles.buttonRow}>
+                  <Button
+                    label="Tempel"
+                    tone="secondary"
+                    compact
+                    onPress={() => void pasteBackup()}
+                  />
+                  <Button
+                    label="Pulihkan Pengaturan"
+                    tone="primary"
+                    compact
+                    disabled={busyRestore || !importText.trim()}
+                    onPress={() => processImportedText(importText, 'JSON teks')}
+                  />
+                </View>
               </View>
             ) : null}
           </Card>
@@ -481,6 +867,165 @@ export function SettingsScreen({
           </Text>
         </View>
       </Pager>
+
+      <EditSheet
+        visible={sheet === 'house'}
+        title="Nama rumah"
+        onClose={closeSheet}
+        onSave={saveHouseName}
+        saveLabel="Simpan"
+      >
+        <SheetInput
+          value={houseDraft}
+          onChangeText={setHouseDraft}
+          placeholder="Rumah Saya"
+          maxLength={32}
+          autoFocus
+        />
+        {houseError ? <Text style={styles.fieldError}>{houseError}</Text> : null}
+      </EditSheet>
+
+      <EditSheet
+        visible={sheet === 'connection'}
+        title="Koneksi broker"
+        subtitle="Pilih lokasi broker MQTT."
+        onClose={closeSheet}
+        onSave={() => {
+          setMode(modeDraft);
+          closeSheet();
+        }}
+      >
+        <View style={styles.chipRow}>
+          <Chip
+            label="Lokal / LAN"
+            icon={<House size={14} color={colors.muted} strokeWidth={2} />}
+            active={modeDraft === 'local'}
+            onPress={() => setModeDraft('local')}
+          />
+          <Chip
+            label="Cloud MQTT"
+            icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
+            active={modeDraft === 'cloud'}
+            onPress={() => setModeDraft('cloud')}
+          />
+        </View>
+      </EditSheet>
+
+      <EditSheet
+        visible={sheet === 'server'}
+        title="Server broker"
+        subtitle="Host dan port dipisah; alamat MQTT disusun otomatis."
+        onClose={closeSheet}
+        onSave={saveServer}
+      >
+        <Text style={styles.label}>Host</Text>
+        <SheetInput
+          value={hostDraft}
+          onChangeText={setHostDraft}
+          placeholder="192.168.1.10"
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus
+        />
+        {hostError ? <Text style={styles.fieldError}>{hostError}</Text> : null}
+        <Text style={styles.label}>Port</Text>
+        <SheetInput
+          value={portDraft}
+          onChangeText={setPortDraft}
+          placeholder="1883"
+          keyboardType="number-pad"
+          maxLength={5}
+        />
+        {portError ? <Text style={styles.fieldError}>{portError}</Text> : null}
+      </EditSheet>
+
+      <EditSheet
+        visible={sheet === 'account'}
+        title="Akun broker"
+        subtitle="Username dan password MQTT (opsional)."
+        onClose={closeSheet}
+        onSave={saveAccount}
+      >
+        <Text style={styles.label}>Username MQTT</Text>
+        <SheetInput
+          value={userDraft}
+          onChangeText={setUserDraft}
+          placeholder="Username broker"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus
+        />
+        <Text style={styles.label}>Password MQTT</Text>
+        <SheetInput
+          value={passDraft}
+          onChangeText={setPassDraft}
+          placeholder="Password broker"
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry={!showPassDraft}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showPassDraft ? 'Sembunyikan password' : 'Tampilkan password'}
+              onPress={() => setShowPassDraft((value) => !value)}
+              style={styles.eyeButton}
+            >
+              {showPassDraft ? (
+                <EyeOff size={19} color={colors.silver} strokeWidth={2} />
+              ) : (
+                <Eye size={19} color={colors.silver} strokeWidth={2} />
+              )}
+            </Pressable>
+          }
+        />
+      </EditSheet>
+
+      <EditSheet
+        visible={sheet === 'tariff'}
+        title="Tarif listrik"
+        subtitle="Dipakai untuk perkiraan biaya perangkat. Kosongkan untuk menonaktifkan."
+        onClose={closeSheet}
+        onSave={saveTariff}
+      >
+        <Text style={styles.label}>Tarif per kWh (Rp)</Text>
+        <SheetInput
+          value={tariffDraft}
+          onChangeText={setTariffDraft}
+          placeholder="mis. 1444"
+          keyboardType="decimal-pad"
+          autoFocus
+        />
+        {tariffError ? <Text style={styles.fieldError}>{tariffError}</Text> : null}
+      </EditSheet>
+
+      <EditSheet
+        visible={sheet === 'va'}
+        title="Batas daya rumah"
+        subtitle="Peringatan perkiraan muncul saat pemakaian mencapai 80% batas."
+        onClose={closeSheet}
+        onSave={saveVa}
+      >
+        <Text style={styles.label}>Batas daya (VA)</Text>
+        <SheetInput
+          value={vaDraft}
+          onChangeText={setVaDraft}
+          placeholder="mis. 2200"
+          keyboardType="number-pad"
+          maxLength={7}
+          autoFocus
+        />
+        {vaError ? <Text style={styles.fieldError}>{vaError}</Text> : null}
+      </EditSheet>
+
+      <QrScannerModal
+        visible={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={(data) => {
+          setScannerOpen(false);
+          processImportedText(data, 'QR');
+        }}
+      />
     </View>
   );
 }
@@ -519,12 +1064,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     marginTop: spacing.xxs,
   },
-  inlineForm: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
   card: {
     padding: spacing.lg,
     marginBottom: spacing.lg,
@@ -562,76 +1101,91 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginBottom: spacing.xxs,
   },
   label: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '400',
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  fieldLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
-    marginBottom: spacing.xxs,
-  },
-  labelInline: {
-    marginTop: 0,
-    marginBottom: 0,
-    flex: 1,
-  },
-  helpButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
   },
   fieldHint: {
     color: colors.muted,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '400',
     marginTop: spacing.sm,
   },
-  helpBox: {
+  rowError: {
+    color: colors.dangerText,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: spacing.sm,
+  },
+  fieldError: {
+    color: colors.dangerText,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: -spacing.xs,
+  },
+  energyNote: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: spacing.sm,
+  },
+  advancedHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  advancedTitle: {
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    flex: 1,
+  },
+  advancedSummary: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  advancedBox: {
     backgroundColor: colors.surfaceAlt,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginTop: spacing.xs,
+    gap: spacing.sm,
+  },
+  helpBox: {
+    backgroundColor: colors.inputBg,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.xxs,
-    marginTop: spacing.sm,
+  },
+  helpHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.xxs,
   },
   helpTitle: {
     color: colors.text,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
   },
   helpText: {
     color: colors.muted,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '400',
-  },
-  showPass: {
-    alignSelf: 'flex-start',
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  showPassText: {
-    color: colors.silver,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '600',
   },
   messageBox: {
     borderRadius: radii.input,
@@ -641,7 +1195,7 @@ const styles = StyleSheet.create({
   },
   messageOk: {
     backgroundColor: colors.successBg,
-    borderColor: colors.successBorder,
+    borderColor: colors.success,
   },
   messageErr: {
     backgroundColor: colors.dangerBg,
@@ -650,7 +1204,7 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '400',
+    fontWeight: '500',
   },
   messageTextOk: {
     color: colors.successText,
@@ -660,76 +1214,127 @@ const styles = StyleSheet.create({
   },
   infoText: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '400',
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: spacing.sm,
   },
   buttonRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
     marginTop: spacing.md,
-    flexWrap: 'wrap',
   },
   bodyText: {
     color: colors.muted,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '400',
   },
   qrNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
-    backgroundColor: colors.warnBg,
-    borderColor: colors.warnBorder,
-    borderWidth: 1,
-    borderRadius: radii.input,
-    padding: spacing.md,
     marginTop: spacing.md,
+    backgroundColor: colors.warnBg,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.warnBorder,
+    padding: spacing.md,
   },
   qrNoticeText: {
     color: colors.warnText,
+    fontSize: 14,
+    lineHeight: 20,
+    flex: 1,
+  },
+  switchRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  switchLabel: {
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  switchHint: {
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 16,
-    flex: 1,
-    fontWeight: '400',
+    marginTop: 2,
+  },
+  previewBox: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    padding: spacing.md,
+    marginTop: spacing.md,
+    gap: spacing.xs,
+  },
+  previewTitle: {
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  previewText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  previewWarn: {
+    color: colors.warnText,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: spacing.xs,
   },
   jsonBox: {
-    minHeight: 150,
-    marginTop: spacing.md,
-    fontSize: 12,
+    minHeight: 140,
+    maxHeight: 220,
     textAlignVertical: 'top',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: spacing.sm,
   },
   jsonInput: {
     minHeight: 110,
-    fontSize: 12,
     textAlignVertical: 'top',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  eyeButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dangerSection: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.xl,
+    backgroundColor: colors.dangerBg,
+    borderColor: colors.dangerBorder,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
   },
   dangerTitle: {
     color: colors.dangerText,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dangerBody: {
     color: colors.muted,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '400',
     marginTop: spacing.xs,
   },
   footer: {
     color: colors.muted,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '400',
     textAlign: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.lg,
   },
 });

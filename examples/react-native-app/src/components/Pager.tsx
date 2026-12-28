@@ -13,6 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radii, spacing } from '../theme';
 
 export function Pager({
@@ -26,6 +27,7 @@ export function Pager({
   contentStyle?: StyleProp<ViewStyle>;
   paddingHorizontal?: number;
 }) {
+  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(windowWidth);
   const ref = useRef<ScrollViewInstance>(null);
@@ -104,6 +106,7 @@ export function Pager({
               styles.page,
               { paddingHorizontal },
               contentStyle,
+              { paddingBottom: insets.bottom + spacing.lg },
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"

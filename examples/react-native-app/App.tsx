@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { House } from 'lucide-react-native';
@@ -14,14 +16,17 @@ import {
   dateKey,
   defaultConfig,
   type AppConfig,
+  type AppPreferences,
   type AutomationRule,
+  type DeviceTimer,
   type PairedDevice,
   type ScheduleRule,
   type Scene,
   type SceneActionKind,
   makeId,
 } from './src/types';
-import { devicePowerState, getDeviceMetrics } from './src/metrics';
+import { devicePowerState, deviceUptimeSeconds, getDeviceMetrics } from './src/metrics';
+import { configureNotifications, ensureNotificationPermission, sendLocalNotification } from './src/notifications';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { AuthModal } from './src/components/AuthModal';
@@ -49,9 +54,13 @@ type ToastTone = 'info' | 'success' | 'warn' | 'error';
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <AppShell />
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.flexRoot}>
+      <SafeAreaProvider>
+        <BottomSheetModalProvider>
+          <AppShell />
+        </BottomSheetModalProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -93,6 +102,8 @@ function AppShell() {
     runCommand,
     programFirmwareTimer,
     clearFirmwareTimer,
+    programCountdownTimer,
+    cancelCountdownTimer,
     refreshEnergy,
   } = useTasmotaDevices();
 
@@ -104,10 +115,15 @@ function AppShell() {
   const attachedRef = useRef<Set<string>>(new Set());
   const autoConnectDoneRef = useRef(false);
   const authPromptedRef = useRef(false);
-  const automationRuntimeRef = useRef<Record<string, { lastCondition?: boolean; lastMinuteKey?: string }>>({});
+  const automationRuntimeRef = useRef<
+    Record<string, { lastCondition?: boolean; lastMinuteKey?: string; belowSince?: number; notified?: boolean }>
+  >({});
+  const presenceRef = useRef<Record<string, { online?: boolean; uptime?: number }>>({});
   const scheduleRuntimeRef = useRef<Record<string, string>>({});
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastIdRef = useRef(0);
+  const timerProgramBusyRef = useRef(false);
+  const cancellingTimersRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
     const id = ++toastIdRef.current;
@@ -116,6 +132,10 @@ function AppShell() {
     toastTimerRef.current = setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current));
     }, 3600);
+  }, []);
+
+  useEffect(() => {
+    configureNotifications();
   }, []);
 
   useEffect(
@@ -278,6 +298,7 @@ function AppShell() {
     (rule: AutomationRule) => {
       if (rule.action.type === 'notify') {
         showToast(rule.action.message, 'info');
+        void sendLocalNotification(rule.name, rule.action.message);
         return;
       }
       void applyDeviceAction(rule.action.deviceTopic, rule.action.action, 1).then((ok) => {
@@ -338,6 +359,31 @@ function AppShell() {
         } else {
           runtime.lastCondition = cond;
         }
+      } else if (rule.trigger.type === 'completion') {
+        const live = liveRef.current[rule.trigger.deviceTopic];
+        if (!live || live.online === false) {
+          runtime.belowSince = undefined;
+          runtime.notified = false;
+          continue;
+        }
+        const metrics = getDeviceMetrics(live);
+        if (!metrics.hasPower) {
+          runtime.belowSince = undefined;
+          runtime.notified = false;
+          continue;
+        }
+        const below = metrics.powerW < rule.trigger.threshold;
+        if (!below) {
+          runtime.belowSince = undefined;
+          runtime.notified = false;
+          continue;
+        }
+        if (runtime.belowSince === undefined) runtime.belowSince = now.getTime();
+        const durationMs = rule.trigger.minutes * 60_000;
+        if (!runtime.notified && now.getTime() - runtime.belowSince >= durationMs) {
+          runtime.notified = true;
+          shouldFire = true;
+        }
       }
 
       if (shouldFire) runAutomationRule(rule);
@@ -388,7 +434,7 @@ function AppShell() {
     };
   }, [hydrated, evaluateAutomations, evaluateLocalSchedules]);
 
-  // Timer hitung mundur: eksekusi saat jatuh tempo lalu hapus dari daftar.
+  // Timer hitung mundur hanya tampilan; perintah dijalankan oleh firmware perangkat.
   useEffect(() => {
     if (!hydrated) return;
     const id = setInterval(() => {
@@ -396,22 +442,65 @@ function AppShell() {
       if (due.length === 0) return;
       const dueIds = new Set(due.map((timer) => timer.id));
       setConfig((prev) => ({ ...prev, timers: prev.timers.filter((t) => !dueIds.has(t.id)) }));
-      for (const timer of due) {
-        void applyDeviceAction(timer.deviceTopic, timer.action, 1).then((ok) => {
-          const name =
+      const names = new Set(
+        due.map(
+          (timer) =>
             configRef.current.devices.find((d) => d.topic === timer.deviceTopic)?.name ??
-            timer.deviceTopic;
-          showToast(
-            ok
-              ? `Timer selesai: ${name} ${timer.action === 'ON' ? 'dinyalakan' : 'dimatikan'}`
-              : `Timer selesai, tetapi ${name} gagal dikontrol`,
-            ok ? 'success' : 'warn',
-          );
-        });
-      }
+            timer.deviceTopic,
+        ),
+      );
+      showToast(
+        `Timer selesai: ${[...names].join(', ')} (dijalankan di perangkat)`,
+        'info',
+      );
     }, 1000);
     return () => clearInterval(id);
-  }, [hydrated, applyDeviceAction, showToast]);
+  }, [hydrated, showToast]);
+
+  // Timer firmware tidak bertahan setelah restart; deteksi lewat uptime/LWT lalu beri tahu.
+  useEffect(() => {
+    if (!hydrated) return;
+    const firmwareTimers = configRef.current.timers.filter((timer) => timer.firmwareStored);
+    const lost = new Set<string>();
+    const names = new Set<string>();
+    for (const meta of configRef.current.devices) {
+      const live = liveDevices[meta.topic];
+      if (!live) continue;
+      const online = live.online;
+      const uptime = deviceUptimeSeconds(live);
+      const previous = presenceRef.current[meta.topic];
+      const restartByUptime =
+        uptime !== undefined &&
+        previous?.uptime !== undefined &&
+        uptime + 5 < previous.uptime;
+      const offlineReconnect =
+        previous?.online === false && online === true && uptime === undefined;
+      if (firmwareTimers.some((timer) => timer.deviceTopic === meta.topic)) {
+        for (const timer of firmwareTimers) {
+          if (timer.deviceTopic !== meta.topic) continue;
+          const restartByStart =
+            timer.uptimeAtStart !== undefined &&
+            uptime !== undefined &&
+            uptime + 5 < timer.uptimeAtStart;
+          if (restartByUptime || restartByStart || offlineReconnect) {
+            lost.add(timer.id);
+            names.add(meta.name);
+          }
+        }
+      }
+      presenceRef.current[meta.topic] = { online, uptime };
+    }
+    if (lost.size > 0) {
+      setConfig((prev) => ({
+        ...prev,
+        timers: prev.timers.filter((timer) => !lost.has(timer.id)),
+      }));
+      showToast(
+        `Perangkat restart: timer ${[...names].join(', ')} dianggap hilang dan dihapus dari daftar.`,
+        'warn',
+      );
+    }
+  }, [liveDevices, hydrated, showToast]);
 
   // Akumulasi energi lokal tiap 30 detik untuk grafik kWh saat firmware tidak mengirim kWh.
   useEffect(() => {
@@ -422,27 +511,42 @@ function AppShell() {
       // Batasi delta max 2 menit supaya tidak over-count setelah app di-background.
       const hours = Math.min((now - last) / 3_600_000, 120_000 / 3_600_000);
       last = now;
-      const additions: { topic: string; kwh: number }[] = [];
+      const additions: { topic: string; kwh: number; mode: 'add' | 'max' }[] = [];
       for (const meta of configRef.current.devices) {
         const live = liveRef.current[meta.topic];
         if (!live || live.online === false) continue;
         const metrics = getDeviceMetrics(live);
-        if (metrics.powerW <= 0) continue;
-        if (metrics.energyTodayKwh > 0 || metrics.energyTotalKwh > 0) continue;
-        additions.push({ topic: meta.topic, kwh: (metrics.powerW * hours) / 1000 });
+        if (metrics.energyTodayKwh > 0) {
+          // Simpan nilai kWh firmware harian sebagai riwayat agar total bulanan & biaya ikut terisi.
+          additions.push({ topic: meta.topic, kwh: metrics.energyTodayKwh, mode: 'max' });
+        } else if (metrics.energyTotalKwh > 0) {
+          continue;
+        } else if (metrics.powerW > 0) {
+          additions.push({
+            topic: meta.topic,
+            kwh: (metrics.powerW * hours) / 1000,
+            mode: 'add',
+          });
+        }
       }
       if (additions.length === 0) return;
       const today = dateKey(new Date(now));
       setConfig((prev) => {
         const history = { ...prev.energyHistory };
+        let changed = false;
         for (const add of additions) {
           const list = [...(history[add.topic] ?? [])];
           const index = list.findIndex((p) => p.date === today);
-          if (index >= 0) list[index] = { date: today, kwh: list[index].kwh + add.kwh };
-          else list.push({ date: today, kwh: add.kwh });
+          if (index >= 0) {
+            const nextKwh =
+              add.mode === 'max' ? Math.max(list[index].kwh, add.kwh) : list[index].kwh + add.kwh;
+            if (nextKwh === list[index].kwh) continue;
+            list[index] = { date: today, kwh: nextKwh };
+          } else list.push({ date: today, kwh: add.kwh });
           history[add.topic] = list.slice(-180);
+          changed = true;
         }
-        return { ...prev, energyHistory: history };
+        return changed ? { ...prev, energyHistory: history } : prev;
       });
     }, 30000);
     return () => clearInterval(id);
@@ -504,7 +608,7 @@ function AppShell() {
         timers: prev.timers.filter((t) => t.deviceTopic !== topic),
         automations: prev.automations.filter(
           (a) =>
-            !(a.trigger.type === 'power' || a.trigger.type === 'state'
+            !((a.trigger.type === 'power' || a.trigger.type === 'state' || a.trigger.type === 'completion')
               ? a.trigger.deviceTopic === topic
               : false) &&
             !(a.action.type === 'device' && a.action.deviceTopic === topic),
@@ -654,6 +758,7 @@ function AppShell() {
         setConfig((prev) => ({ ...prev, automations: [...prev.automations, rule] }));
         showToast('Otomasi baru dibuat', 'success');
       }
+      if (data.action.type === 'notify') void ensureNotificationPermission();
       setAutomationModal({ visible: false, rule: null });
     },
     [automationModal.rule, showToast],
@@ -682,30 +787,87 @@ function AppShell() {
   );
 
   const startTimer = useCallback(
-    (topic: string, action: 'ON' | 'OFF', minutes: number) => {
-      const timer = {
-        id: makeId('timer'),
-        deviceTopic: topic,
-        action,
-        minutes,
-        endsAt: Date.now() + minutes * 60_000,
-      };
-      setConfig((prev) => ({ ...prev, timers: [...prev.timers, timer] }));
-      const name = configRef.current.devices.find((d) => d.topic === topic)?.name ?? topic;
-      showToast(
-        `Timer ${minutes} menit dimulai: ${name} akan ${action === 'ON' ? 'menyala' : 'mati'}`,
-        'success',
-      );
+    async (topic: string, action: 'ON' | 'OFF', minutes: number, channel = 1): Promise<boolean> => {
+      if (timerProgramBusyRef.current) return false;
+      timerProgramBusyRef.current = true;
+      try {
+        const seconds = Math.round(minutes * 60);
+        const existing = configRef.current.timers.filter((timer) => timer.deviceTopic === topic);
+        const result = await programCountdownTimer(topic, {
+          action,
+          seconds,
+          channel,
+          usedRuleSlots: existing
+            .map((timer) => timer.ruleSlot)
+            .filter((value): value is number => value !== undefined),
+          usedTimerIndexes: existing
+            .map((timer) => timer.timerIndex)
+            .filter((value): value is number => value !== undefined),
+          usedRepeatingIds: existing
+            .map((timer) => timer.repeatingId)
+            .filter((value): value is number => value !== undefined),
+        });
+        if (!result.ok) {
+          showToast(result.error ?? 'Timer gagal diprogram ke perangkat', 'error');
+          return false;
+        }
+        const timer: DeviceTimer = {
+          id: makeId('timer'),
+          deviceTopic: topic,
+          action,
+          minutes,
+          endsAt: Date.now() + seconds * 1000,
+          channel,
+          firmwareStored: true,
+          firmware: result.firmware,
+          ruleSlot: result.ruleSlot,
+          timerIndex: result.timerIndex,
+          repeatingId: result.repeatingId,
+          uptimeAtStart: deviceUptimeSeconds(liveRef.current[topic]),
+        };
+        setConfig((prev) => ({ ...prev, timers: [...prev.timers, timer] }));
+        const name = configRef.current.devices.find((d) => d.topic === topic)?.name ?? topic;
+        showToast(
+          `Timer ${minutes} menit ditulis ke perangkat: ${name} (channel ${channel}) akan ${
+            action === 'ON' ? 'menyala' : 'mati'
+          }`,
+          'success',
+        );
+        return true;
+      } finally {
+        timerProgramBusyRef.current = false;
+      }
     },
-    [showToast],
+    [programCountdownTimer, showToast],
   );
 
   const cancelTimer = useCallback(
-    (id: string) => {
-      setConfig((prev) => ({ ...prev, timers: prev.timers.filter((t) => t.id !== id) }));
-      showToast('Timer dibatalkan', 'info');
+    async (id: string) => {
+      if (cancellingTimersRef.current.has(id)) return;
+      const timer = configRef.current.timers.find((item) => item.id === id);
+      if (!timer) return;
+      cancellingTimersRef.current.add(id);
+      try {
+        if (timer.firmwareStored) {
+          const result = await cancelCountdownTimer(timer);
+          if (!result.ok) {
+            showToast(
+              `Timer gagal dibatalkan di perangkat: ${result.error ?? 'tidak merespons'}`,
+              'error',
+            );
+            return;
+          }
+        }
+        setConfig((prev) => ({ ...prev, timers: prev.timers.filter((item) => item.id !== id) }));
+        showToast(
+          timer.firmwareStored ? 'Timer dibatalkan di perangkat' : 'Timer dibatalkan',
+          'info',
+        );
+      } finally {
+        cancellingTimersRef.current.delete(id);
+      }
     },
-    [showToast],
+    [cancelCountdownTimer, showToast],
   );
 
   const openDiscovery = useCallback(() => setDiscoveryOpen(true), []);
@@ -749,9 +911,25 @@ function AppShell() {
     [showToast],
   );
 
+  const handleUpdatePreferences = useCallback(
+    (patch: Partial<AppPreferences>) => {
+      setConfig((prev) => {
+        const next = { ...prev.preferences, ...patch };
+        if (next.tariffPerKwh === undefined) delete next.tariffPerKwh;
+        if (next.powerLimitVa === undefined) delete next.powerLimitVa;
+        return { ...prev, preferences: next };
+      });
+      showToast('Pengaturan disimpan', 'success');
+    },
+    [showToast],
+  );
+
   const handleRestoreConfig = useCallback(
     async (next: AppConfig) => {
       attachedRef.current.clear();
+      automationRuntimeRef.current = {};
+      scheduleRuntimeRef.current = {};
+      presenceRef.current = {};
       await disconnect();
       setConfig(next);
       if (next.broker.url.trim()) {
@@ -779,6 +957,9 @@ function AppShell() {
     setScheduleModal({ visible: false });
     setAutomationModal({ visible: false, rule: null });
     setTimerModalOpen(false);
+    automationRuntimeRef.current = {};
+    scheduleRuntimeRef.current = {};
+    presenceRef.current = {};
     showToast('Semua data lokal dihapus', 'info');
     if (fresh.broker.url.trim()) {
       void connect(fresh.broker.url, fresh.broker.username, fresh.broker.password);
@@ -817,7 +998,7 @@ function AppShell() {
             onBack={() => setDetailTopic(null)}
             onToggle={setPowerFromDetail}
             onStartTimer={startTimer}
-            onCancelTimer={cancelTimer}
+            onCancelTimer={(id) => void cancelTimer(id)}
             onAddSchedule={openAddSchedule}
             onDeleteSchedule={deleteSchedule}
             onRunCommand={runCommand}
@@ -861,7 +1042,7 @@ function AppShell() {
                   onDeleteAutomation={deleteAutomation}
                   onToggleAutomation={toggleAutomation}
                   onAddTimer={() => setTimerModalOpen(true)}
-                  onCancelTimer={cancelTimer}
+                  onCancelTimer={(id) => void cancelTimer(id)}
                 />
               ) : (
                 <SettingsScreen
@@ -872,6 +1053,7 @@ function AppShell() {
                   onSaveBroker={handleSaveBroker}
                   onDisconnect={handleDisconnect}
                   onUpdateHouseName={handleUpdateHouseName}
+                  onUpdatePreferences={handleUpdatePreferences}
                   onShowQr={() => setQrOpen(true)}
                   onRestoreConfig={handleRestoreConfig}
                   onResetAll={handleResetAll}
@@ -977,8 +1159,9 @@ function AppShell() {
           devices={config.devices}
           onClose={() => setTimerModalOpen(false)}
           onSave={(data) => {
-            startTimer(data.deviceTopic, data.action, data.minutes);
-            setTimerModalOpen(false);
+            void startTimer(data.deviceTopic, data.action, data.minutes).then((ok) => {
+              if (ok) setTimerModalOpen(false);
+            });
           }}
         />
 
@@ -989,6 +1172,10 @@ function AppShell() {
 }
 
 const styles = StyleSheet.create({
+  flexRoot: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   safe: {
     flex: 1,
     backgroundColor: colors.bg,

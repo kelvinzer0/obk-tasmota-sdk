@@ -1,5 +1,4 @@
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Pencil,
   Play,
@@ -51,7 +50,6 @@ export function AutomationScreen({
   onAddTimer: () => void;
   onCancelTimer: (id: string) => void;
 }) {
-  const insets = useSafeAreaInsets();
   const now = useNow(1000);
   const activeTimers = [...config.timers].sort((a, b) => a.endsAt - b.endsAt);
 
@@ -119,7 +117,6 @@ export function AutomationScreen({
 
       <Pager
         tabs={['Skenario', 'Jadwal', 'Timer', 'Jika–Maka']}
-        contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
       >
         <View>
           <View style={styles.sectionHead}>
@@ -219,7 +216,7 @@ export function AutomationScreen({
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
               <Text style={styles.sectionTitle}>Timer Aktif</Text>
-              <Text style={styles.sectionSub}>Hitung mundur berjalan di aplikasi</Text>
+              <Text style={styles.sectionSub}>Dijalankan di perangkat • aplikasi hanya menampilkan hitung mundur</Text>
             </View>
             <Button
               label="Tambah"
@@ -238,6 +235,10 @@ export function AutomationScreen({
             </Card>
           ) : (
             <View style={styles.listGap}>
+              <Text style={styles.timerNote}>
+                Timer ditulis ke firmware perangkat dan tetap berjalan saat aplikasi ditutup. Jika
+                perangkat restart, timer dianggap hilang dan aplikasi akan memberi tahu.
+              </Text>
               {activeTimers.map((timer) => {
                 const live = liveDevices[timer.deviceTopic];
                 return (
@@ -254,7 +255,8 @@ export function AutomationScreen({
                         {formatCountdown(timer.endsAt - now)}
                       </Text>
                       <Text style={styles.timerLive}>
-                        Status saat ini: {live ? (live.online === false ? 'Offline' : 'Terhubung') : 'Belum tersambung'}
+                        Status saat ini: {live ? (live.online === false ? 'Offline' : 'Terhubung') : 'Belum tersambung'}{' '}
+                        • {timer.firmwareStored ? `dijalankan firmware (channel ${timer.channel ?? 1})` : 'timer lokal lama'}
                       </Text>
                     </View>
                     <Button
@@ -275,7 +277,9 @@ export function AutomationScreen({
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
               <Text style={styles.sectionTitle}>Jika–Maka</Text>
-              <Text style={styles.sectionSub}>Otomasi cerdas berdasarkan waktu, matahari, daya, atau status</Text>
+              <Text style={styles.sectionSub}>
+                Otomasi cerdas berdasarkan waktu, matahari, daya, status, atau deteksi selesai
+              </Text>
             </View>
             <Button
               label="Tambah"
@@ -312,6 +316,12 @@ export function AutomationScreen({
                       onValueChange={() => onToggleAutomation(rule.id)}
                     />
                   </View>
+                  {rule.trigger.type === 'completion' ? (
+                    <Text style={styles.ruleCaveat}>
+                      Pemantauan selesai hanya berjalan saat aplikasi terbuka & terhubung. Untuk selalu
+                      aktif, gunakan rule di perangkat atau server kecil di sebelah broker.
+                    </Text>
+                  ) : null}
                   <View style={styles.itemActions}>
                     <Button
                       label="Edit"
@@ -391,6 +401,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  ruleCaveat: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: spacing.sm,
   },
   itemActions: {
     flexDirection: 'row',
@@ -487,6 +503,12 @@ const styles = StyleSheet.create({
     borderColor: colors.dangerBorder,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  timerNote: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginBottom: spacing.sm,
   },
   timerRow: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ import { Power } from 'lucide-react-native';
 import type { PairedDevice } from '../types';
 import { DeviceGlyph } from '../icons';
 import { colors, radii, shadows, silverGradient, spacing } from '../theme';
+import { formatRupiah } from '../format';
 import {
   devicePowerState,
   formatWatt,
@@ -17,6 +18,7 @@ export function DeviceCard({
   live,
   connected,
   width,
+  costToday,
   onPress,
   onToggle,
 }: {
@@ -24,6 +26,7 @@ export function DeviceCard({
   live?: DeviceView;
   connected: boolean;
   width: number;
+  costToday?: number;
   onPress: () => void;
   onToggle: () => void;
 }) {
@@ -32,6 +35,7 @@ export function DeviceCard({
   const tone = stateTone(live);
   const offline = !connected || !live || tone === 'offline';
   const pending = Boolean(live?.pendingPower?.[1]);
+  const unresponsive = Boolean(live?.powerUnresponsive?.[1]);
   const poweredOn = isOn && !offline;
   const status = !connected
     ? 'Terputus'
@@ -39,9 +43,11 @@ export function DeviceCard({
       ? 'Menyambungkan...'
       : live.online === false
         ? 'Offline'
-        : isOn
-          ? `Nyala${metrics.hasPower && metrics.powerW > 0 ? ` • ${formatWatt(metrics.powerW)}` : ''}`
-          : 'Mati';
+        : unresponsive
+          ? 'Tidak merespons'
+          : isOn
+            ? `Nyala${metrics.hasPower && metrics.powerW > 0 ? ` • ${formatWatt(metrics.powerW)}` : ''}`
+            : 'Mati';
 
   const handleToggle = (event: GestureResponderEvent) => {
     event.stopPropagation();
@@ -77,14 +83,14 @@ export function DeviceCard({
         </View>
         <Pressable
           accessibilityRole="switch"
-          accessibilityState={{ checked: isOn, disabled: offline }}
+          accessibilityState={{ checked: isOn, disabled: offline || pending }}
           accessibilityLabel={`Toggle ${meta.name}`}
-          disabled={offline}
+          disabled={offline || pending}
           onPress={handleToggle}
           style={[
             styles.quickToggle,
             poweredOn && styles.quickToggleOn,
-            offline && { opacity: 0.4 },
+            (offline || pending) && { opacity: 0.4 },
           ]}
         >
           {poweredOn ? (
@@ -113,19 +119,24 @@ export function DeviceCard({
         <View
           style={[
             styles.statusDot,
-            offline ? styles.statusOffline : isOn ? styles.statusOn : styles.statusOff,
+            offline || unresponsive ? styles.statusOffline : isOn ? styles.statusOn : styles.statusOff,
           ]}
         />
         <Text
           style={[
             styles.status,
-            offline ? styles.statusTextOffline : isOn ? styles.statusTextOn : undefined,
+            offline || unresponsive ? styles.statusTextOffline : isOn ? styles.statusTextOn : undefined,
           ]}
           numberOfLines={1}
         >
-          {pending ? 'Menyinkronkan...' : status}
+          {pending ? 'Mengirim...' : status}
         </Text>
       </View>
+      {costToday !== undefined ? (
+        <Text style={styles.cost} numberOfLines={1}>
+          ≈ {formatRupiah(costToday)} hari ini
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -248,5 +259,13 @@ const styles = StyleSheet.create({
   },
   statusTextOffline: {
     color: colors.dangerText,
+  },
+  cost: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
+    fontVariant: ['tabular-nums'],
   },
 });

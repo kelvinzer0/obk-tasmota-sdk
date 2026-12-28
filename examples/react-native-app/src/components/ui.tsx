@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight } from 'lucide-react-native';
 import { colors, radii, silverGradient, spacing } from '../theme';
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'danger' | 'warn';
@@ -203,6 +204,54 @@ export function ToggleSwitch({
   );
 }
 
+
+export function SettingRow({
+  label,
+  value,
+  onPress,
+  showChevron = true,
+  last,
+}: {
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  showChevron?: boolean;
+  last?: boolean;
+}) {
+  const content = (
+    <>
+      <View style={styles.settingRowText}>
+        <Text style={styles.settingRowLabel}>{label}</Text>
+        {value ? (
+          <Text style={styles.settingRowValue} numberOfLines={1} ellipsizeMode="middle">
+            {value}
+          </Text>
+        ) : null}
+      </View>
+      {onPress && showChevron ? (
+        <ChevronRight size={20} color={colors.muted} strokeWidth={2} />
+      ) : null}
+    </>
+  );
+
+  if (!onPress) {
+    return <View style={[styles.settingRow, !last && styles.settingRowBorder]}>{content}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.settingRow,
+        !last && styles.settingRowBorder,
+        pressed && styles.pressed,
+      ]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
 export function Stepper({
   label,
   value,
@@ -352,6 +401,34 @@ const styles = StyleSheet.create({
   thumbOn: {
     backgroundColor: colors.onSilver,
     alignSelf: 'flex-end',
+  },
+  settingRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  settingRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  settingRowText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  settingRowLabel: {
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  settingRowValue: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
   },
   stepper: {
     flexDirection: 'row',

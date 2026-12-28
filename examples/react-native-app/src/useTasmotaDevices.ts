@@ -18,6 +18,7 @@ export interface DeviceView {
   telemetry?: Record<string, unknown>;
   lastSeen?: number;
   pendingPower?: Record<number, boolean>;
+  powerUnresponsive?: Record<number, boolean>;
 }
 
 interface DeviceMeta {
@@ -38,6 +39,24 @@ interface PendingPower {
   channel: number;
   previous: boolean;
   target: boolean;
+}
+
+export interface CountdownTimerPlan {
+  action: 'ON' | 'OFF';
+  seconds: number;
+  channel: number;
+  usedRuleSlots?: number[];
+  usedTimerIndexes?: number[];
+  usedRepeatingIds?: number[];
+}
+
+export interface CountdownTimerResult {
+  ok: boolean;
+  error?: string;
+  firmware?: Firmware;
+  ruleSlot?: number;
+  timerIndex?: number;
+  repeatingId?: number;
 }
 
 export interface ConnectResult {
@@ -281,7 +300,14 @@ export function useTasmotaDevices() {
       const existing = entriesRef.current.get(topic);
       if (existing) {
         const view = snapshot(existing.device, existing.meta);
-        setDevices((prev) => ({ ...prev, [topic]: { ...view, pendingPower: prev[topic]?.pendingPower } }));
+        setDevices((prev) => ({
+          ...prev,
+          [topic]: {
+            ...view,
+            pendingPower: prev[topic]?.pendingPower,
+            powerUnresponsive: prev[topic]?.powerUnresponsive,
+          },
+        }));
         return view;
       }
 
@@ -303,6 +329,8 @@ export function useTasmotaDevices() {
           [topic]: {
             ...snapshot(device, entry.meta),
             pendingPower: prev[topic]?.pendingPower,
+            // Balasan baru dari perangkat menghapus status "Tidak merespons".
+            powerUnresponsive: undefined,
           },
         }));
         settlePendingForTopic(topic, device);
@@ -381,7 +409,7 @@ export function useTasmotaDevices() {
     }
   }, []);
 
-  /** Toggle optimistic: UI berubah seketika, rollback otomatis kalau timeout > 3 detik. */
+  /** Toggle optimistic: UI berubah seketika, rollback otomatis kalau timeout > 5 detik. */
   const setPowerOptimistic = useCallback(
     async (topic: string, channel: number, on: boolean): Promise<boolean> => {
       const entry = entriesRef.current.get(topic);
@@ -402,12 +430,15 @@ export function useTasmotaDevices() {
       setDevices((prev) => {
         const view = prev[topic];
         if (!view) return prev;
+        const nextUnresponsive = { ...(view.powerUnresponsive ?? {}) };
+        delete nextUnresponsive[channel];
         return {
           ...prev,
           [topic]: {
             ...view,
             power: { ...view.power, [channel]: on },
             pendingPower: { ...(view.pendingPower ?? {}), [channel]: true },
+            powerUnresponsive: Object.keys(nextUnresponsive).length ? nextUnresponsive : undefined,
           },
         };
       });
@@ -427,12 +458,13 @@ export function useTasmotaDevices() {
                 ...view,
                 power: { ...view.power, [channel]: previous },
                 pendingPower: Object.keys(nextPending).length ? nextPending : undefined,
+                powerUnresponsive: { ...(view.powerUnresponsive ?? {}), [channel]: true },
               },
             };
           });
-          setError('Perangkat tidak merespons dalam 3 detik. Status dikembalikan.');
+          setError('Tidak merespons');
           resolve(false);
-        }, 3000);
+        }, 5000);
         pendingRef.current.set(key, {
           timer,
           resolve,
@@ -463,6 +495,7 @@ export function useTasmotaDevices() {
               ...view,
               power: { ...view.power, [channel]: previous },
               pendingPower: Object.keys(nextPending).length ? nextPending : undefined,
+              powerUnresponsive: { ...(view.powerUnresponsive ?? {}), [channel]: true },
             },
           };
         });
@@ -557,6 +590,156 @@ export function useTasmotaDevices() {
     }
   }, []);
 
+  const programCountdownTimer = useCallback(
+    async (topic: string, plan: CountdownTimerPlan): Promise<CountdownTimerResult> => {
+      const entry = entriesRef.current.get(topic);
+      if (!entry || statusRef.current !== 'connected') {
+        return { ok: false, error: 'Broker MQTT belum tersambung' };
+      }
+      if (entry.device.state.online === false) {
+        return { ok: false, error: 'Perangkat sedang offline' };
+      }
+      const seconds = Math.round(plan.seconds);
+      if (!Number.isFinite(seconds) || seconds < 1) {
+        return { ok: false, error: 'Durasi timer tidak valid' };
+      }
+      const channel = Math.max(1, Math.round(plan.channel || 1));
+
+      let firmware = entry.device.firmware;
+      if (!firmware) {
+        try {
+          firmware = await entry.device.detect(3000);
+        } catch {
+          return { ok: false, error: 'Tidak merespons saat mendeteksi firmware' };
+        }
+      }
+
+      if (firmware === 'tasmota') {
+        if (seconds > 65535) {
+          return { ok: false, error: 'Durasi Tasmota maksimal 1092 menit (RuleTimer maksimal 65535 detik)' };
+        }
+        const usedRules = new Set((plan.usedRuleSlots ?? []).filter((n) => n >= 1 && n <= 3));
+        const usedTimers = new Set((plan.usedTimerIndexes ?? []).filter((n) => n >= 1 && n <= 8));
+        const appRulePattern = /^ON\s+Rules#Timer=\d+\s+DO\s+Power\d+\s+(?:on|off)\s+ENDON$/i;
+
+        let ruleSlot: number | undefined;
+        let sawTimeout = false;
+        for (let slot = 1; slot <= 3; slot += 1) {
+          if (usedRules.has(slot)) continue;
+          try {
+            const response = await entry.device.request(`Rule${slot}`, '', `Rule${slot}`, 2000);
+            const key = Object.keys(response).find((k) => k.toLowerCase() === `rule${slot}`);
+            const content = key ? String(response[key] ?? '').trim() : '';
+            const empty = content === '' || content === '"' || content.toUpperCase() === 'OFF';
+            if (empty || appRulePattern.test(content)) {
+              ruleSlot = slot;
+              break;
+            }
+          } catch {
+            sawTimeout = true;
+          }
+        }
+        if (!ruleSlot) {
+          return {
+            ok: false,
+            error: sawTimeout
+              ? 'Tidak merespons saat memeriksa slot Rule'
+              : 'Semua slot Rule Tasmota (1–3) sudah terpakai',
+          };
+        }
+
+        let timerIndex: number | undefined;
+        const preferred = channel <= 8 ? channel : 1;
+        if (!usedTimers.has(preferred)) timerIndex = preferred;
+        else {
+          for (let i = 1; i <= 8; i += 1) {
+            if (!usedTimers.has(i)) {
+              timerIndex = i;
+              break;
+            }
+          }
+        }
+        if (!timerIndex) {
+          return { ok: false, error: 'Semua slot RuleTimer Tasmota (1–8) sudah terpakai' };
+        }
+
+        const rule = `ON Rules#Timer=${timerIndex} DO Power${channel} ${plan.action === 'ON' ? 'on' : 'off'} ENDON`;
+        try {
+          await entry.device.run(`Rule${ruleSlot}`, rule);
+          await entry.device.run(`Rule${ruleSlot}`, 1);
+          await entry.device.run(`RuleTimer${timerIndex}`, String(seconds));
+          return { ok: true, firmware: 'tasmota', ruleSlot, timerIndex };
+        } catch (err) {
+          try {
+            await entry.device.run(`RuleTimer${timerIndex}`, '0');
+            await entry.device.run(`Rule${ruleSlot}`, 0);
+            await entry.device.run(`Rule${ruleSlot}`, '"');
+          } catch {
+            // Pembersihan best-effort; error utama tetap dikembalikan.
+          }
+          return { ok: false, error: messageOf(err) };
+        }
+      }
+
+      const usedIds = new Set(plan.usedRepeatingIds ?? []);
+      let repeatingId = 1;
+      while (usedIds.has(repeatingId) && repeatingId <= 9999) repeatingId += 1;
+      if (repeatingId > 9999) {
+        return { ok: false, error: 'ID event berulang OpenBeken sudah habis' };
+      }
+      const output = channel > 1 ? `POWER${channel}` : 'POWER';
+      try {
+        await entry.device.run(
+          'addRepeatingEventID',
+          `${seconds} 1 ${repeatingId} ${output} ${plan.action === 'ON' ? 'ON' : 'OFF'}`,
+        );
+        return { ok: true, firmware: 'openbeken', repeatingId };
+      } catch (err) {
+        return { ok: false, error: messageOf(err) };
+      }
+    },
+    [],
+  );
+
+  const cancelCountdownTimer = useCallback(
+    async (timer: {
+      deviceTopic: string;
+      firmware?: Firmware;
+      ruleSlot?: number;
+      timerIndex?: number;
+      repeatingId?: number;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const entry = entriesRef.current.get(timer.deviceTopic);
+      if (!entry || statusRef.current !== 'connected') {
+        return { ok: false, error: 'Broker MQTT belum tersambung' };
+      }
+      if (entry.device.state.online === false) {
+        return { ok: false, error: 'Perangkat sedang offline' };
+      }
+      try {
+        if (timer.firmware === 'openbeken' && timer.repeatingId) {
+          await entry.device.run('cancelRepeatingEvent', String(timer.repeatingId));
+          return { ok: true };
+        }
+        if (timer.timerIndex) {
+          await entry.device.run(`RuleTimer${timer.timerIndex}`, '0');
+        }
+        if (timer.ruleSlot) {
+          try {
+            await entry.device.run(`Rule${timer.ruleSlot}`, 0);
+            await entry.device.run(`Rule${timer.ruleSlot}`, '"');
+          } catch {
+            // RuleTimer sudah dihentikan; pembersihan rule bersifat opsional.
+          }
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: messageOf(err) };
+      }
+    },
+    [],
+  );
+
   const refreshEnergy = useCallback(async (topic: string) => {
     const entry = entriesRef.current.get(topic);
     if (!entry) return;
@@ -624,6 +807,8 @@ export function useTasmotaDevices() {
     runCommand,
     programFirmwareTimer,
     clearFirmwareTimer,
+    programCountdownTimer,
+    cancelCountdownTimer,
     refreshEnergy,
   };
 }

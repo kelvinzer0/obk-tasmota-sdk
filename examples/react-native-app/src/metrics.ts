@@ -195,3 +195,45 @@ export function stateTone(device: DeviceView | undefined): 'online' | 'offline' 
   if (device.lastSeen) return 'online';
   return 'pending';
 }
+
+/** Uptime perangkat dalam detik, dipakai untuk mendeteksi restart. */
+export function deviceUptimeSeconds(device?: DeviceView): number | undefined {
+  if (!device) return undefined;
+  const sources = [device.telemetry, device.sensors, device.values].filter(Boolean) as Record<
+    string,
+    unknown
+  >[];
+  for (const source of sources) {
+    for (const [key, value] of Object.entries(source)) {
+      const k = normalizeKey(key);
+      if (k === 'uptimesec' || k === 'uptimeseconds') {
+        const n = numericValue(value);
+        if (n !== undefined && n >= 0) return n;
+      }
+      if (k === 'uptime' && typeof value === 'string') {
+        const match = value.match(/(\d+)T(\d+):(\d+):(\d+)/i);
+        if (match) {
+          return (
+            Number(match[1]) * 86400 +
+            Number(match[2]) * 3600 +
+            Number(match[3]) * 60 +
+            Number(match[4])
+          );
+        }
+        const n = numericValue(value);
+        if (n !== undefined && n >= 0) return n;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Perkiraan daya semu (VA) hanya untuk perangkat yang punya data terpantau. */
+export function deviceApparentVA(device?: DeviceView): number | undefined {
+  const metrics = getDeviceMetrics(device);
+  if (metrics.hasVoltage && metrics.hasCurrent) {
+    return metrics.voltageV * metrics.currentA;
+  }
+  if (metrics.hasPower) return metrics.powerW / 0.9;
+  return undefined;
+}

@@ -76,13 +76,27 @@ export interface DeviceTimer {
   action: 'ON' | 'OFF';
   minutes: number;
   endsAt: number;
+  /** Channel relay yang dikendalikan (default 1). */
+  channel?: number;
+  /** true jika timer sudah diprogram ke firmware perangkat. */
+  firmwareStored?: boolean;
+  firmware?: Firmware;
+  /** Slot Rule Tasmota (1..3). */
+  ruleSlot?: number;
+  /** Slot RuleTimer Tasmota (1..8). */
+  timerIndex?: number;
+  /** ID addRepeatingEventID OpenBeken. */
+  repeatingId?: number;
+  /** Uptime perangkat saat timer dibuat, untuk mendeteksi restart. */
+  uptimeAtStart?: number;
 }
 
 export type AutomationTrigger =
   | { type: 'time'; time: string }
   | { type: 'sunset' }
   | { type: 'power'; deviceTopic: string; operator: 'above' | 'below'; threshold: number }
-  | { type: 'state'; deviceTopic: string; state: 'ON' | 'OFF' };
+  | { type: 'state'; deviceTopic: string; state: 'ON' | 'OFF' }
+  | { type: 'completion'; deviceTopic: string; threshold: number; minutes: number };
 
 export type AutomationAction =
   | { type: 'device'; deviceTopic: string; action: SceneActionKind }
@@ -109,6 +123,13 @@ export interface EnergyPoint {
   kwh: number;
 }
 
+export interface AppPreferences {
+  /** Tarif listrik dalam Rupiah per kWh (opsional). */
+  tariffPerKwh?: number;
+  /** Batas daya rumah dalam VA untuk peringatan perkiraan (opsional). */
+  powerLimitVa?: number;
+}
+
 export interface AppConfig {
   version: 1;
   houseName: string;
@@ -119,6 +140,8 @@ export interface AppConfig {
   timers: DeviceTimer[];
   automations: AutomationRule[];
   energyHistory: Record<string, EnergyPoint[]>;
+  /** Preferensi tambahan; field opsional agar data lama tetap terbaca. */
+  preferences: AppPreferences;
 }
 
 export const makeId = (prefix: string) =>
@@ -151,6 +174,7 @@ export function defaultConfig(seed: {
     timers: [],
     automations: [],
     energyHistory: {},
+    preferences: {},
   };
 }
 

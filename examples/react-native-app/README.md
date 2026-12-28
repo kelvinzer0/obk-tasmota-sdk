@@ -20,16 +20,20 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   aktif, tab ruangan horizontal, dan kartu perangkat 2 kolom dengan status live
   (`Nyala • 45W` / `Mati` / `Offline`) serta toggle cepat.
 - **Optimistic UI** — tombol langsung berubah dan mengirim perintah MQTT; jika perangkat tidak
-  mengonfirmasi dalam **3 detik**, status otomatis di-rollback dan toast error ditampilkan.
+  mengonfirmasi dalam **5 detik**, status otomatis di-rollback dan ditampilkan **Tidak merespons**.
 - **Detail perangkat** — tombol daya besar dengan gradien perak saat menyala + haptic feedback,
-  monitor Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan**, timer hitung mundur, jadwal
-  rutin, serta pengaturan lanjutan di balik ikon gear (Power-On State, kalibrasi
-  `PowerCal`/`VoltageCal`/`CurrentCal`, nama/ruangan, info IP/MAC/firmware/topic/broker).
+  monitor Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan** beserta perkiraan biaya, timer
+  hitung mundur yang ditulis ke firmware, jadwal rutin, serta pengaturan lanjutan di balik ikon gear
+  (Power-On State, kalibrasi `PowerCal`/`VoltageCal`/`CurrentCal`, nama/ruangan via bottom sheet,
+  info IP/MAC/firmware/topic/broker).
 - **Otomasi** — skenario Tap-to-Run (mis. “Mode Tidur”), jadwal rutin, timer aktif, dan aturan
   **JIKA–MAKA** dengan pemicu waktu, sunset (perkiraan pukul 18:00 lokal), ambang daya (di atas /
-  di bawah), atau perubahan status perangkat; aksi berupa kontrol perangkat atau notifikasi in-app.
-- **Saya** — konfigurasi broker MQTT (lokal/cloud, TCP atau WebSocket), QR berbagi akses, backup &
-  pulihkan pengaturan JSON, dan reset data lokal.
+  di bawah), perubahan status perangkat, atau deteksi selesai (daya rendah beberapa menit); aksi
+  berupa kontrol perangkat atau notifikasi lokal sistem.
+- **Saya** — konfigurasi broker MQTT (lokal/cloud, TCP atau WebSocket) dalam lembar edit, nama rumah,
+  tarif listrik & batas daya VA, QR berbagi akses, cadangkan/pulihkan file JSON atau QR dengan
+  ringkasan dan konfirmasi, serta reset data lokal. Input host/port/akun tervalidasi dan alamat
+  broker disusun otomatis.
 - **Tab bawah 3 menu** — Beranda, Otomasi, Saya dengan ikon Lucide (`House`, `Timer`, `User`) dan
   padding aman untuk navigation bar Android.
 - **Tampilan hitam/perak** — latar `#000000`, kartu `#101113`, border `#26282C`, aksen gradien
@@ -137,27 +141,37 @@ Entry `package.json` memakai dependency `"obk-tasmota-mqtt": "file:../.."`, jadi
   jadwal disimpan lokal sebagai fallback.
 - **Jadwal OpenBeken** (dan jadwal Tasmota yang gagal ditulis ke firmware) disimpan dan dievaluasi
   lokal — hanya berjalan saat aplikasi terbuka/tersambung.
-- **Timer hitung mundur** berjalan di aplikasi; eksekusi terjadi selama aplikasi aktif dan broker
-  tersambung.
-- **Energi kWh** memakai nilai `ENERGY` dari firmware bila tersedia (`Status 8` / telemetry). Untuk
-  perangkat yang hanya melaporkan daya (W), aplikasi mengakumulasi kWh lokal tiap 30 detik saat
-  terhubung (riwayat 180 hari).
+- **Timer hitung mundur** ditulis ke firmware perangkat dan tetap berjalan meski aplikasi ditutup.
+  Tasmota memakai slot `Rule` (1–3) + `RuleTimer` (1–8) dengan perintah `Power1`/`Power2`; OpenBeken
+  memakai `addRepeatingEventID`/`cancelRepeatingEvent`. Aplikasi hanya menampilkan sisa waktu dan
+  memberi tahu jika perangkat restart (timer firmware hilang setelah restart).
+- **Energi kWh & biaya** memakai nilai `ENERGY` dari firmware bila tersedia (`Status 8` /
+  telemetry). Untuk perangkat yang hanya melaporkan daya (W), aplikasi mengakumulasi kWh lokal tiap
+  30 detik saat terhubung (riwayat 180 hari). Tarif listrik opsional di **Saya → Rumah** dipakai
+  untuk perkiraan biaya harian/bulanan per perangkat. Batas daya VA menampilkan peringatan saat
+  perkiraan pemakaian perangkat terpantau mencapai 80%; angka ini perkiraan dan bukan pengganti MCB.
 - **Sunset** memakai perkiraan pukul **18:00 waktu lokal** (belum memakai API astronomi).
-- **Notifikasi** aturan otomasi berupa toast/notifikasi in-app, bukan push notification sistem.
+- **Notifikasi** aturan otomasi memakai toast + notifikasi lokal sistem (izin notifikasi diminta
+  saat diperlukan). Pemicu “deteksi selesai” memantau daya rendah beberapa menit dan hanya berjalan
+  saat aplikasi terbuka & terhubung; untuk pemantauan selalu aktif diperlukan rule perangkat atau
+  server kecil di sebelah broker.
 
 ## Berbagi via QR & backup
 
 - Menu **Saya → Tampilkan QR Berbagi** selalu menampilkan peringatan keamanan lebih dulu; QR baru
   dibuat dan ditampilkan setelah pengguna menekan **Tampilkan QR**. QR berisi JSON konfigurasi
   lokal: nama rumah, **kredensial broker**, daftar perangkat, skenario, jadwal, dan otomasi.
-- Ponsel lain dapat memindai QR tersebut dengan pemindai QR, lalu menempelkan JSON hasilnya di
-  **Saya → Backup & Pulihkan → Pulihkan Pengaturan**. (Aplikasi menampilkan QR; impor dilakukan dari
-  teks JSON/clipboard.)
-- **Backup JSON** lengkap (termasuk riwayat energi) dapat dilihat, disalin ke clipboard, dan
-  dipulihkan kembali.
-- ⚠️ **Keamanan:** QR dan backup JSON memuat username/password broker dalam teks biasa. Bagikan
-  hanya kepada orang yang dipercaya, dan gunakan akun MQTT dengan ACL terbatas. Untuk produksi,
-  pertimbangkan kredensial per-perangkat atau backend perantara.
+- **Saya → Backup → Pulihkan** menyediakan **Pilih file** atau **Pindai QR**. File/QR divalidasi,
+  diringkas, lalu baru ditimpa setelah konfirmasi; file rusak tidak mengubah data yang ada. Jika
+  backup tidak berisi password broker, password tersimpan dipertahankan atau pengguna diminta
+  mengisinya.
+- **Saya → Backup → Cadangkan** membuat file `rumah-YYYY-MM-DD.json` (termasuk riwayat energi) untuk
+  disimpan/dibagikan. Sakelar “Sertakan password broker” default mati. Alat JSON teks (lihat, salin,
+  tempel) berada di bagian **Lanjutan** yang terlipat.
+- ⚠️ **Keamanan:** QR selalu memuat username/password broker dalam teks biasa; file backup hanya
+  memuat password jika sakelar dinyalakan. Bagikan hanya kepada orang yang dipercaya, dan gunakan
+  akun MQTT dengan ACL terbatas. Untuk produksi, pertimbangkan kredensial per-perangkat atau backend
+  perantara.
 - Kredensial di perangkat dapat dibaca dari penyimpanan aplikasi; jangan gunakan akun broker
   admin/global. Hapus semua data lokal lewat menu Saya jika perangkat berpindah tangan.
 
@@ -185,7 +199,8 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
 - `App.tsx` — orkestrasi state (hydrate/save, auto-connect, attach/detach, mesin otomasi & timer,
   akumulasi energi, optimistic action, toast, modal).
 - `src/useTasmotaDevices.ts` — hook SDK: koneksi MQTT/TCP, attach/detach, optimistic toggle dengan
-  rollback 3 detik, `Status 8` energy refresh, Timer firmware Tasmota.
+  rollback 5 detik, `Status 8` energy refresh, timer firmware Tasmota/OpenBeken.
+- `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).
 - `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.

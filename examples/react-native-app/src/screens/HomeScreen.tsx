@@ -8,9 +8,10 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import { House, Pencil, Plus, Sofa, Wifi, Zap } from 'lucide-react-native';
+import { House, Pencil, Plus, Sofa, TriangleAlert, Wifi, Zap } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radii, spacing } from '../theme';
-import type { AppConfig, PairedDevice, Scene } from '../types';
+import { dateKey, type AppConfig, type PairedDevice, type Scene } from '../types';
 import type { ConnectionStatus, DeviceView } from '../useTasmotaDevices';
 import { DeviceCard } from '../components/DeviceCard';
 import { EmptyHint } from '../components/common';
@@ -18,6 +19,7 @@ import { Button, Card, Chip } from '../components/ui';
 import { SilverGradientText } from '../components/GradientText';
 import { SceneGlyph, WeatherGlyph } from '../icons';
 import {
+  deviceApparentVA,
   devicePowerState,
   deviceSensorTemperature,
   formatWatt,
@@ -50,6 +52,7 @@ export function HomeScreen({
   onOpenSettings: () => void;
 }) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [room, setRoom] = useState('Semua');
   const [devicePage, setDevicePage] = useState(0);
   const devicePagerRef = useRef<ScrollViewInstance>(null);
@@ -99,6 +102,39 @@ export function HomeScreen({
     [config.devices, liveDevices],
   );
 
+  const monitoredVA = useMemo(
+    () =>
+      config.devices.reduce((sum, meta) => {
+        const va = deviceApparentVA(liveDevices[meta.topic]);
+        return sum + (va ?? 0);
+      }, 0),
+    [config.devices, liveDevices],
+  );
+  const monitoredCount = useMemo(
+    () =>
+      config.devices.filter((meta) => deviceApparentVA(liveDevices[meta.topic]) !== undefined)
+        .length,
+    [config.devices, liveDevices],
+  );
+  const powerLimitVa = config.preferences.powerLimitVa ?? 0;
+  const vaRatio = powerLimitVa > 0 ? monitoredVA / powerLimitVa : 0;
+  const vaWarning = powerLimitVa > 0 && vaRatio >= 0.8;
+  const tariffPerKwh = config.preferences.tariffPerKwh ?? 0;
+  const todayKey = dateKey(new Date());
+  const costTodayFor = (meta: PairedDevice): number | undefined => {
+    if (!tariffPerKwh) return undefined;
+    const live = liveDevices[meta.topic];
+    if (!live) return undefined;
+    const metrics = getDeviceMetrics(live);
+    if (!metrics.hasPower && !metrics.hasVoltage && !metrics.hasCurrent && metrics.energyTodayKwh <= 0) {
+      return undefined;
+    }
+    const stored =
+      config.energyHistory[meta.topic]?.find((point) => point.date === todayKey)?.kwh ?? 0;
+    const kwh = Math.max(stored, metrics.energyTodayKwh || 0);
+    return kwh * tariffPerKwh;
+  };
+
   const onlineCount = config.devices.filter((d) => {
     const live = liveDevices[d.topic];
     return connected && live && stateTone(live) !== 'offline';
@@ -129,7 +165,7 @@ export function HomeScreen({
   return (
     <ScrollView
       style={styles.flex}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
@@ -189,6 +225,31 @@ export function HomeScreen({
             <Text style={styles.metaLabel}>Menyala</Text>
           </View>
         </View>
+        {powerLimitVa > 0 ? (
+          <View style={[styles.vaBox, vaWarning && styles.vaBoxWarn]}>
+            <View style={styles.vaHead}>
+              {vaWarning ? (
+                <TriangleAlert size={15} color={colors.warnText} strokeWidth={2.2} />
+              ) : null}
+              <Text style={[styles.vaTitle, vaWarning && styles.vaTitleWarn]}>
+                Perkiraan {Math.round(monitoredVA)} / {powerLimitVa} VA
+              </Text>
+            </View>
+            <View style={styles.vaTrack}>
+              <View
+                style={[
+                  styles.vaFill,
+                  vaWarning && styles.vaFillWarn,
+                  { width: `${Math.min(100, Math.round(vaRatio * 100))}%` as `${number}%` },
+                ]}
+              />
+            </View>
+            <Text style={[styles.vaHint, vaWarning && styles.vaHintWarn]}>
+              {vaWarning ? 'Pemakaian mencapai 80% batas. ' : ''}
+              {monitoredCount} perangkat terpantau. Perkiraan VA, bukan pengganti MCB.
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       {!connected ? (
@@ -278,6 +339,7 @@ export function HomeScreen({
                     live={liveDevices[meta.topic]}
                     connected={connected}
                     width={cardWidth}
+                    costToday={costTodayFor(meta)}
                     onPress={() => onOpenDevice(meta.topic)}
                     onToggle={() => toggleDevice(meta)}
                   />
@@ -303,6 +365,7 @@ export function HomeScreen({
               live={liveDevices[meta.topic]}
               connected={connected}
               width={cardWidth}
+              costToday={costTodayFor(meta)}
               onPress={() => onOpenDevice(meta.topic)}
               onToggle={() => toggleDevice(meta)}
             />
@@ -463,6 +526,53 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
+  },
+  vaBox: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: spacing.sm,
+  },
+  vaBoxWarn: {
+    borderTopColor: colors.warnBorder,
+  },
+  vaHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  vaTitle: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  vaTitleWarn: {
+    color: colors.warnText,
+  },
+  vaTrack: {
+    height: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceHigher,
+    overflow: 'hidden',
+  },
+  vaFill: {
+    height: '100%',
+    borderRadius: radii.pill,
+    backgroundColor: colors.silver,
+  },
+  vaFillWarn: {
+    backgroundColor: colors.warn,
+  },
+  vaHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  vaHintWarn: {
+    color: colors.warnText,
   },
   energyMetaRow: {
     flexDirection: 'row',
