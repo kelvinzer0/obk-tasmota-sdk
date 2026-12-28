@@ -48,6 +48,16 @@ const sanitizeDevice = (value: unknown): PairedDevice | null => {
       : undefined;
   const icon = asString(d.icon, 'plug') as DeviceIconKey;
   const room = asString(d.room, 'Lainnya');
+  const lastTotalKwh =
+    typeof d.lastTotalKwh === 'number' &&
+    Number.isFinite(d.lastTotalKwh) &&
+    d.lastTotalKwh >= 0
+      ? d.lastTotalKwh
+      : undefined;
+  const lastSyncAt =
+    typeof d.lastSyncAt === 'number' && Number.isFinite(d.lastSyncAt) && d.lastSyncAt > 0
+      ? d.lastSyncAt
+      : undefined;
   return {
     topic,
     fullTopic: asString(d.fullTopic) || undefined,
@@ -62,6 +72,8 @@ const sanitizeDevice = (value: unknown): PairedDevice | null => {
     powerCal: asString(d.powerCal) || undefined,
     voltageCal: asString(d.voltageCal) || undefined,
     currentCal: asString(d.currentCal) || undefined,
+    lastTotalKwh,
+    lastSyncAt,
   };
 };
 
@@ -401,6 +413,22 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
         device.firmware !== 'openbeken'
       ) {
         invalid('Firmware perangkat pada backup tidak dikenal');
+      }
+      if (
+        device.lastTotalKwh !== undefined &&
+        (typeof device.lastTotalKwh !== 'number' ||
+          !Number.isFinite(device.lastTotalKwh) ||
+          device.lastTotalKwh < 0)
+      ) {
+        invalid('Total kWh terakhir pada backup tidak valid');
+      }
+      if (
+        device.lastSyncAt !== undefined &&
+        (typeof device.lastSyncAt !== 'number' ||
+          !Number.isFinite(device.lastSyncAt) ||
+          device.lastSyncAt <= 0)
+      ) {
+        invalid('Waktu sinkronisasi terakhir pada backup tidak valid');
       }
     }
   }

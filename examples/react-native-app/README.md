@@ -22,7 +22,7 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
 - **Optimistic UI** — tombol langsung berubah dan mengirim perintah MQTT; jika perangkat tidak
   mengonfirmasi dalam **5 detik**, status otomatis di-rollback dan ditampilkan **Tidak merespons**.
 - **Detail perangkat** — tombol daya besar dengan gradien perak saat menyala + haptic feedback,
-  monitor Smart Plug V/A/W, grafik pemakaian kWh **harian/bulanan** beserta perkiraan biaya, timer
+  monitor Smart Plug V/A/W, grafik pemakaian kWh **harian/mingguan** beserta perkiraan biaya, timer
   hitung mundur yang ditulis ke firmware, jadwal rutin, serta pengaturan lanjutan di balik ikon gear
   (Power-On State, kalibrasi `PowerCal`/`VoltageCal`/`CurrentCal`, nama/ruangan via bottom sheet,
   info IP/MAC/firmware/topic/broker).
@@ -145,11 +145,43 @@ Entry `package.json` memakai dependency `"obk-tasmota-mqtt": "file:../.."`, jadi
   Tasmota memakai slot `Rule` (1–3) + `RuleTimer` (1–8) dengan perintah `Power1`/`Power2`; OpenBeken
   memakai `addRepeatingEventID`/`cancelRepeatingEvent`. Aplikasi hanya menampilkan sisa waktu dan
   memberi tahu jika perangkat restart (timer firmware hilang setelah restart).
-- **Energi kWh & biaya** memakai nilai `ENERGY` dari firmware bila tersedia (`Status 8` /
-  telemetry). Untuk perangkat yang hanya melaporkan daya (W), aplikasi mengakumulasi kWh lokal tiap
-  30 detik saat terhubung (riwayat 180 hari). Tarif listrik opsional di **Saya → Rumah** dipakai
-  untuk perkiraan biaya harian/bulanan per perangkat. Batas daya VA menampilkan peringatan saat
-  perkiraan pemakaian perangkat terpantau mencapai 80%; angka ini perkiraan dan bukan pengganti MCB.
+- **Energi kWh & biaya** diambil langsung dari counter perangkat, bukan akumulasi watt di aplikasi.
+  OpenBeken dibaca dari topik `energycounter`, `energycounter_today`, `energycounter_yesterday`,
+  `energycounter_2_days_ago`, `energycounter_3_days_ago` (nilai Wh dikonversi ke kWh; flag
+  “energy in kWh” dihormati), dengan cadangan `Status 8` (`ENERGY.ConsumptionTotal` dan
+  `ENERGY.Yesterday`). Tasmota memakai `ENERGY.Total`, `Today`, dan `Yesterday` yang sudah kWh.
+  Nilai per tanggal ditimpa saat data baru masuk; hari tanpa data ditampilkan `-`, bukan `0`.
+  Riwayat harian hanya ditulis bila `Time` perangkat valid (tahun ≥ 2024); data harian yang jamnya
+  belum sinkron dilewati. Perangkat menyimpan `lastTotalKwh`/`lastSyncAt`; saat aplikasi dibuka
+  kembali setelah lama, selisih total ditampilkan sebagai pemakaian satu periode dan tidak dibagi
+  rata per hari. Selisih negatif dianggap counter direset (tidak ditampilkan, total baru disimpan).
+  Tarif listrik opsional di **Saya → Rumah** dipakai untuk perkiraan biaya harian/bulanan per
+  perangkat. Batas daya VA menampilkan peringatan saat perkiraan pemakaian perangkat terpantau
+  mencapai 80%; angka ini perkiraan dan bukan pengganti MCB.
+
+### Sinkronisasi jam perangkat (NTP)
+
+Agar counter harian OpenBeken/Tasmota rollover dengan benar di tengah malam dan `Time` valid untuk
+riwayat aplikasi, arahkan perangkat ke server NTP router (hanya jika router melayani NTP).
+
+OpenBeken — tambahkan ke `autoexec.bat`:
+
+```text
+startDriver NTP
+ntp_setServer 192.168.80.1
+ntp_timeZoneOfs 7
+```
+
+Tasmota — kirim lewat konsol:
+
+```text
+NtpServer1 192.168.80.1
+Timezone 7
+```
+
+Ganti `192.168.80.1` dengan alamat server NTP/router Anda dan `7` dengan offset zona waktu
+(Indonesia WIB = `7`). Perangkat dengan `Time` `0000-00-00...` atau tahun < 2024 akan dilewati
+sampai jamnya tersinkron.
 - **Sunset** memakai perkiraan pukul **18:00 waktu lokal** (belum memakai API astronomi).
 - **Notifikasi** aturan otomasi memakai toast + notifikasi lokal sistem (izin notifikasi diminta
   saat diperlukan). Pemicu “deteksi selesai” memantau daya rendah beberapa menit dan hanya berjalan
@@ -197,9 +229,10 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
 ## Struktur singkat
 
 - `App.tsx` — orkestrasi state (hydrate/save, auto-connect, attach/detach, mesin otomasi & timer,
-  akumulasi energi, optimistic action, toast, modal).
+  sinkronisasi kWh dari perangkat, checkpoint periode energi, optimistic action, toast, modal).
 - `src/useTasmotaDevices.ts` — hook SDK: koneksi MQTT/TCP, attach/detach, optimistic toggle dengan
-  rollback 5 detik, `Status 8` energy refresh, timer firmware Tasmota/OpenBeken.
+  rollback 5 detik, refresh `Status 8` saat tersambung/AppState `active`, timer firmware
+  Tasmota/OpenBeken.
 - `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).

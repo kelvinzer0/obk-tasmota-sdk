@@ -38,6 +38,10 @@ export interface PairedDevice {
   powerCal?: string;
   voltageCal?: string;
   currentCal?: string;
+  /** Total kWh perangkat pada checkpoint sinkronisasi terakhir. */
+  lastTotalKwh?: number;
+  /** Waktu (epoch ms) checkpoint sinkronisasi terakhir. */
+  lastSyncAt?: number;
 }
 
 export type SceneActionKind = 'ON' | 'OFF' | 'TOGGLE';
@@ -183,6 +187,22 @@ export function dateKey(date = new Date()): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function shiftDateKey(key: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return key;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    date.getUTCDate(),
+  ).padStart(2, '0')}`;
+}
+
+export function dateFromKey(key: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return undefined;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 export function inferDeviceIcon(name: string, topic: string): DeviceIconKey {

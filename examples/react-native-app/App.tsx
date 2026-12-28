@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -15,6 +15,7 @@ import {
 import {
   dateKey,
   defaultConfig,
+  shiftDateKey,
   type AppConfig,
   type AppPreferences,
   type AutomationRule,
@@ -25,7 +26,12 @@ import {
   type SceneActionKind,
   makeId,
 } from './src/types';
-import { devicePowerState, deviceUptimeSeconds, getDeviceMetrics } from './src/metrics';
+import {
+  devicePowerState,
+  deviceUptimeSeconds,
+  getDeviceClock,
+  getDeviceMetrics,
+} from './src/metrics';
 import { configureNotifications, ensureNotificationPermission, sendLocalNotification } from './src/notifications';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
 import { TabBar, type TabKey } from './src/components/TabBar';
@@ -104,7 +110,6 @@ function AppShell() {
     clearFirmwareTimer,
     programCountdownTimer,
     cancelCountdownTimer,
-    refreshEnergy,
   } = useTasmotaDevices();
 
   const configRef = useRef(config);
@@ -257,13 +262,6 @@ function AppShell() {
       void setPowerOptimistic(topic, channel, on);
     },
     [setPowerOptimistic],
-  );
-
-  const refreshDevice = useCallback(
-    (topic: string) => {
-      void refreshEnergy(topic);
-    },
-    [refreshEnergy],
   );
 
   const runScene = useCallback(
@@ -502,54 +500,102 @@ function AppShell() {
     }
   }, [liveDevices, hydrated, showToast]);
 
-  // Akumulasi energi lokal tiap 30 detik untuk grafik kWh saat firmware tidak mengirim kWh.
+  // Sinkronkan kWh langsung dari counter perangkat (bukan akumulasi watt).
   useEffect(() => {
     if (!hydrated) return;
-    let last = Date.now();
-    const id = setInterval(() => {
+    setConfig((prev) => {
+      let changed = false;
+      let history = prev.energyHistory;
+      let devices = prev.devices;
       const now = Date.now();
-      // Batasi delta max 2 menit supaya tidak over-count setelah app di-background.
-      const hours = Math.min((now - last) / 3_600_000, 120_000 / 3_600_000);
-      last = now;
-      const additions: { topic: string; kwh: number; mode: 'add' | 'max' }[] = [];
-      for (const meta of configRef.current.devices) {
-        const live = liveRef.current[meta.topic];
-        if (!live || live.online === false) continue;
+
+      for (let i = 0; i < prev.devices.length; i += 1) {
+        const meta = prev.devices[i];
+        const live = liveDevices[meta.topic];
+        if (!live) continue;
         const metrics = getDeviceMetrics(live);
-        if (metrics.energyTodayKwh > 0) {
-          // Simpan nilai kWh firmware harian sebagai riwayat agar total bulanan & biaya ikut terisi.
-          additions.push({ topic: meta.topic, kwh: metrics.energyTodayKwh, mode: 'max' });
-        } else if (metrics.energyTotalKwh > 0) {
-          continue;
-        } else if (metrics.powerW > 0) {
-          additions.push({
-            topic: meta.topic,
-            kwh: (metrics.powerW * hours) / 1000,
-            mode: 'add',
-          });
+        if (!metrics.hasEnergy) continue;
+
+        const clock = getDeviceClock(live);
+        // Jam perangkat belum sinkron: jangan menulis riwayat harian dengan tanggal salah.
+        if (clock.present && !clock.valid) continue;
+        const anchorDate = clock.valid && clock.date ? clock.date : dateKey(new Date());
+
+        const values = metrics.energyHistoryKwh;
+        if (values.some((value) => value !== undefined)) {
+          const existing = history[meta.topic] ?? [];
+          const byDate = new Map(existing.map((point) => [point.date, point.kwh] as const));
+          let historyChanged = false;
+          for (let dayOffset = 0; dayOffset < values.length; dayOffset += 1) {
+            const kwh = values[dayOffset];
+            if (kwh === undefined) continue;
+            const date = shiftDateKey(anchorDate, -dayOffset);
+            // Timpa nilai per tanggal; jangan dijumlah atau di-Math.max.
+            if (byDate.get(date) === kwh) continue;
+            byDate.set(date, kwh);
+            historyChanged = true;
+          }
+          if (historyChanged) {
+            const sorted = [...byDate.entries()]
+              .sort(([a], [b]) => a.localeCompare(b))
+              .slice(-180)
+              .map(([date, kwh]) => ({ date, kwh }));
+            if (history === prev.energyHistory) history = { ...prev.energyHistory };
+            history[meta.topic] = sorted;
+            changed = true;
+          }
+        }
+
+        if (metrics.energyTotalKwh !== undefined) {
+          const total = metrics.energyTotalKwh;
+          if (meta.lastTotalKwh === undefined) {
+            if (devices === prev.devices) devices = [...prev.devices];
+            devices[i] = { ...meta, lastTotalKwh: total, lastSyncAt: meta.lastSyncAt ?? now };
+            changed = true;
+          } else if (total < meta.lastTotalKwh - 1e-9) {
+            // Selisih negatif = counter direset. Jangan tampilkan; simpan total baru.
+            if (devices === prev.devices) devices = [...prev.devices];
+            devices[i] = { ...meta, lastTotalKwh: total, lastSyncAt: now };
+            changed = true;
+          }
         }
       }
-      if (additions.length === 0) return;
-      const today = dateKey(new Date(now));
-      setConfig((prev) => {
-        const history = { ...prev.energyHistory };
-        let changed = false;
-        for (const add of additions) {
-          const list = [...(history[add.topic] ?? [])];
-          const index = list.findIndex((p) => p.date === today);
-          if (index >= 0) {
-            const nextKwh =
-              add.mode === 'max' ? Math.max(list[index].kwh, add.kwh) : list[index].kwh + add.kwh;
-            if (nextKwh === list[index].kwh) continue;
-            list[index] = { date: today, kwh: nextKwh };
-          } else list.push({ date: today, kwh: add.kwh });
-          history[add.topic] = list.slice(-180);
-          changed = true;
-        }
-        return changed ? { ...prev, energyHistory: history } : prev;
+
+      if (!changed) return prev;
+      return { ...prev, devices, energyHistory: history };
+    });
+  }, [liveDevices, hydrated]);
+
+  // Simpan checkpoint total kWh saat app keluar/background agar pemakaian satu
+  // periode saat app dibuka kembali bisa dihitung tanpa dibagi rata per hari.
+  useEffect(() => {
+    if (!hydrated) return;
+    const checkpointEnergy = () => {
+      const prev = configRef.current;
+      const now = Date.now();
+      let changed = false;
+      const devices = prev.devices.map((meta) => {
+        const live = liveRef.current[meta.topic];
+        if (!live) return meta;
+        const clock = getDeviceClock(live);
+        if (clock.present && !clock.valid) return meta;
+        const total = getDeviceMetrics(live).energyTotalKwh;
+        if (total === undefined) return meta;
+        if (meta.lastTotalKwh === total && meta.lastSyncAt === now) return meta;
+        changed = true;
+        return { ...meta, lastTotalKwh: total, lastSyncAt: now };
       });
-    }, 30000);
-    return () => clearInterval(id);
+      if (!changed) return;
+      const next = { ...prev, devices };
+      configRef.current = next;
+      setConfig(next);
+      // Simpan langsung agar tidak hilang saat proses aplikasi dihentikan sistem.
+      void saveConfig(next).catch(() => undefined);
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') checkpointEnergy();
+    });
+    return () => sub.remove();
   }, [hydrated]);
 
   const handlePair = useCallback(
@@ -1004,7 +1050,6 @@ function AppShell() {
             onRunCommand={runCommand}
             onUpdateMeta={updateMeta}
             onDeleteDevice={deleteDevice}
-            onRefresh={refreshDevice}
           />
         ) : (
           <>

@@ -23,6 +23,7 @@ import {
   devicePowerState,
   deviceSensorTemperature,
   formatWatt,
+  getDeviceClock,
   getDeviceMetrics,
   stateTone,
 } from '../metrics';
@@ -126,12 +127,14 @@ export function HomeScreen({
     const live = liveDevices[meta.topic];
     if (!live) return undefined;
     const metrics = getDeviceMetrics(live);
-    if (!metrics.hasPower && !metrics.hasVoltage && !metrics.hasCurrent && metrics.energyTodayKwh <= 0) {
-      return undefined;
-    }
-    const stored =
-      config.energyHistory[meta.topic]?.find((point) => point.date === todayKey)?.kwh ?? 0;
-    const kwh = Math.max(stored, metrics.energyTodayKwh || 0);
+    const clock = getDeviceClock(live);
+    if (clock.present && !clock.valid) return undefined;
+    const anchorDate = clock.valid && clock.date ? clock.date : todayKey;
+    const kwh =
+      metrics.energyTodayKwh !== undefined
+        ? metrics.energyTodayKwh
+        : config.energyHistory[meta.topic]?.find((point) => point.date === anchorDate)?.kwh;
+    if (kwh === undefined) return undefined;
     return kwh * tariffPerKwh;
   };
 

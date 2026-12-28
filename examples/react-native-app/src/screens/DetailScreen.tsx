@@ -31,13 +31,14 @@ import {
   type PowerOnState,
   type ScheduleRule,
 } from '../types';
-import { dateKey } from '../types';
+import { dateFromKey, dateKey, shiftDateKey } from '../types';
 import type { DeviceView } from '../useTasmotaDevices';
 import {
   devicePowerChannels,
   devicePowerState,
   formatKwh,
   formatWattParts,
+  getDeviceClock,
   getDeviceMetrics,
   deviceIp,
 } from '../metrics';
@@ -73,24 +74,29 @@ function Chart({
   labels,
   mode,
 }: {
-  values: number[];
+  values: (number | undefined)[];
   labels: string[];
-  mode: 'daily' | 'monthly';
+  mode: 'daily' | 'weekly';
 }) {
-  const max = Math.max(...values, 0.0001);
+  const max = Math.max(
+    ...values.filter((value): value is number => value !== undefined),
+    0.0001,
+  );
   return (
     <View style={styles.chart}>
       {values.map((value, index) => {
-        const height = value > 0 ? Math.max(5, (value / max) * 92) : 4;
+        const missing = value === undefined;
+        const numericValue = value ?? 0;
+        const height = numericValue > 0 ? Math.max(5, (numericValue / max) * 92) : 4;
         return (
           <View key={`${labels[index]}-${index}`} style={styles.barColumn}>
             <View style={styles.barTrack}>
-              {value > 0 ? (
+              {!missing && numericValue > 0 ? (
                 <View
                   style={[
                     styles.barFill,
                     { height },
-                    mode === 'monthly' && styles.barFillMonthly,
+                    mode === 'weekly' && styles.barFillWeekly,
                   ]}
                 />
               ) : (
@@ -98,7 +104,11 @@ function Chart({
               )}
             </View>
             <Text style={styles.barValue} numberOfLines={1}>
-              {value > 0 ? value.toFixed(value < 0.1 ? 3 : 2) : '0'}
+              {missing
+                ? '-'
+                : numericValue > 0
+                  ? numericValue.toFixed(numericValue < 0.1 ? 3 : 2)
+                  : '0'}
             </Text>
             <Text style={styles.barLabel} numberOfLines={1}>
               {labels[index]}
@@ -127,7 +137,6 @@ export function DetailScreen({
   onRunCommand,
   onUpdateMeta,
   onDeleteDevice,
-  onRefresh,
 }: {
   config: AppConfig;
   meta: PairedDevice;
@@ -150,11 +159,10 @@ export function DetailScreen({
   onRunCommand: (topic: string, name: string, payload: string) => Promise<boolean>;
   onUpdateMeta: (topic: string, patch: Partial<PairedDevice>) => void;
   onDeleteDevice: (topic: string) => void;
-  onRefresh: (topic: string) => void;
 }) {
   const now = useNow(1000);
   const [channel, setChannel] = useState(1);
-  const [chartMode, setChartMode] = useState<'daily' | 'monthly'>('daily');
+  const [chartMode, setChartMode] = useState<'daily' | 'weekly'>('daily');
   const [timerMinutes, setTimerMinutes] = useState('30');
   const [timerAction, setTimerAction] = useState<'ON' | 'OFF'>('OFF');
   const [timerError, setTimerError] = useState<string | null>(null);
@@ -192,11 +200,8 @@ export function DetailScreen({
     setChartMode('daily');
   }, [meta.topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    onRefresh(meta.topic);
-  }, [meta.topic, onRefresh]);
-
   const metrics = useMemo(() => getDeviceMetrics(device), [device]);
+  const deviceClock = useMemo(() => getDeviceClock(device), [device]);
   const powerText = metrics.hasPower
     ? formatWattParts(metrics.powerW)
     : { value: '--', unit: 'W' };
@@ -212,49 +217,74 @@ export function DetailScreen({
   const metricsValues = useMemo(() => {
     const stored = config.energyHistory[meta.topic] ?? [];
     const byDate = new Map(stored.map((p) => [p.date, p.kwh]));
-    const today = dateKey(new Date());
-    const todayValue = Math.max(byDate.get(today) ?? 0, metrics.energyTodayKwh || 0);
+    // Tanggal acuan mengikuti jam perangkat bila sudah sinkron.
+    const today =
+      deviceClock.valid && deviceClock.date ? deviceClock.date : dateKey(new Date());
+    const todayValue =
+      metrics.energyTodayKwh !== undefined
+        ? metrics.energyTodayKwh
+        : byDate.get(today);
 
-    const daily: number[] = [];
+    const daily: (number | undefined)[] = [];
     const dailyLabels: string[] = [];
     for (let i = 6; i >= 0; i -= 1) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = dateKey(d);
-      daily.push(key === today ? todayValue : byDate.get(key) ?? 0);
-      dailyLabels.push(WEEKDAY_LABELS[d.getDay()]);
+      const key = shiftDateKey(today, -i);
+      const d = dateFromKey(key);
+      daily.push(key === today ? todayValue : byDate.get(key));
+      dailyLabels.push(d ? WEEKDAY_LABELS[d.getDay()] : key.slice(5));
     }
 
-    const monthly: number[] = [];
-    const monthlyLabels = ['M-3', 'M-2', 'M-1', 'Kini'];
+    const weekly: (number | undefined)[] = [];
+    const weeklyLabels = ['Mg-3', 'Mg-2', 'Mg-1', 'Kini'];
     for (let week = 3; week >= 0; week -= 1) {
       let sum = 0;
+      let hasAny = false;
       for (let day = 0; day < 7; day += 1) {
-        const d = new Date();
-        d.setDate(d.getDate() - (week * 7 + day));
-        const key = dateKey(d);
-        if (week === 0 && day === 0) sum += todayValue;
-        else sum += byDate.get(key) ?? 0;
+        const key = shiftDateKey(today, -(week * 7 + day));
+        const value = key === today ? todayValue : byDate.get(key);
+        if (value === undefined) continue;
+        hasAny = true;
+        sum += value;
       }
-      monthly.push(sum);
+      weekly.push(hasAny ? sum : undefined);
     }
 
     const monthPrefix = today.slice(0, 7);
-    let monthTotal = 0;
+    let monthTotal: number | undefined;
     for (const [key, value] of byDate.entries()) {
-      if (key.startsWith(monthPrefix) && key !== today) monthTotal += value;
+      if (key.startsWith(monthPrefix) && key !== today) {
+        monthTotal = (monthTotal ?? 0) + value;
+      }
     }
-    monthTotal += todayValue;
+    if (todayValue !== undefined) monthTotal = (monthTotal ?? 0) + todayValue;
+
+    const periodKwh =
+      metrics.energyClockValid &&
+      metrics.energyTotalKwh !== undefined &&
+      meta.lastTotalKwh !== undefined &&
+      metrics.energyTotalKwh >= meta.lastTotalKwh
+        ? metrics.energyTotalKwh - meta.lastTotalKwh
+        : undefined;
 
     return {
       daily,
       dailyLabels,
-      monthly,
-      monthlyLabels,
+      weekly,
+      weeklyLabels,
       monthTotal,
       todayValue,
+      periodKwh,
     };
-  }, [config.energyHistory, meta.topic, metrics.energyTodayKwh]);
+  }, [
+    config.energyHistory,
+    meta.topic,
+    meta.lastTotalKwh,
+    metrics.energyTodayKwh,
+    metrics.energyTotalKwh,
+    metrics.energyClockValid,
+    deviceClock.valid,
+    deviceClock.date,
+  ]);
 
   const updateChannelPower = () => {
     if (offline || pending) return;
@@ -518,8 +548,21 @@ export function DetailScreen({
                 </Text>
                 {tariff ? (
                   <Text style={styles.costText}>
-                    Perkiraan biaya: hari ini {formatRupiah(metricsValues.todayValue * tariff)} • bulan ini{' '}
-                    {formatRupiah(metricsValues.monthTotal * tariff)}
+                    Perkiraan biaya: hari ini{' '}
+                    {metricsValues.todayValue !== undefined
+                      ? formatRupiah(metricsValues.todayValue * tariff)
+                      : '-'}{' '}
+                    • bulan ini{' '}
+                    {metricsValues.monthTotal !== undefined
+                      ? formatRupiah(metricsValues.monthTotal * tariff)
+                      : '-'}
+                  </Text>
+                ) : null}
+                {metricsValues.periodKwh !== undefined && metricsValues.periodKwh > 0 ? (
+                  <Text style={styles.periodText}>
+                    Pemakaian satu periode sejak{' '}
+                    {meta.lastSyncAt ? formatRelativeTime(meta.lastSyncAt) : 'sinkron terakhir'}:{' '}
+                    {formatKwh(metricsValues.periodKwh)}
                   </Text>
                 ) : null}
               </View>
@@ -534,12 +577,12 @@ export function DetailScreen({
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => setChartMode('monthly')}
+                  onPress={() => setChartMode('weekly')}
                   hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  style={[styles.chartToggleBtn, chartMode === 'monthly' && styles.chartToggleActive]}
+                  style={[styles.chartToggleBtn, chartMode === 'weekly' && styles.chartToggleActive]}
                 >
-                  <Text style={[styles.chartToggleText, chartMode === 'monthly' && styles.chartToggleTextActive]}>
-                    Bulanan
+                  <Text style={[styles.chartToggleText, chartMode === 'weekly' && styles.chartToggleTextActive]}>
+                    Mingguan
                   </Text>
                 </Pressable>
               </View>
@@ -547,11 +590,10 @@ export function DetailScreen({
             {chartMode === 'daily' ? (
               <Chart values={metricsValues.daily} labels={metricsValues.dailyLabels} mode="daily" />
             ) : (
-              <Chart values={metricsValues.monthly} labels={metricsValues.monthlyLabels} mode="monthly" />
+              <Chart values={metricsValues.weekly} labels={metricsValues.weeklyLabels} mode="weekly" />
             )}
             <Text style={styles.chartHint}>
-              kWh dari firmware dipakai saat tersedia; kekurangan dihitung dari akumulasi daya lokal saat
-              aplikasi terhubung.
+              Data dari perangkat. Hari yang tidak tersinkron bisa kosong.
             </Text>
           </Card>
         </View>
@@ -1104,6 +1146,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
     fontVariant: ['tabular-nums'],
   },
+  periodText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
+    fontVariant: ['tabular-nums'],
+  },
   chartToggle: {
     flexDirection: 'row',
     backgroundColor: colors.inputBg,
@@ -1154,7 +1204,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     backgroundColor: colors.silver,
   },
-  barFillMonthly: {
+  barFillWeekly: {
     backgroundColor: colors.silverDark,
   },
   barEmpty: {

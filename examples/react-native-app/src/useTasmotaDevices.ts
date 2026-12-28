@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { TasmotaClient, type Device, type DiscoveredDevice, type Firmware } from 'obk-tasmota-mqtt';
 import { createTcpWebSocketFactory, hasNativeTcp, isTcpUrl, normalizeBrokerUrl, parseBrokerUrl } from './mqttTcp';
+import { isLiveEnergyField } from './metrics';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
@@ -180,6 +182,68 @@ export function useTasmotaDevices() {
     setDevices({});
   }, [clearAllPending]);
 
+  /** Ambil Status 8 (StatusSNS.Time + ENERGY) agar kWh & jam perangkat selalu sinkron. */
+  const refreshEnergy = useCallback(async (topic: string) => {
+    const entry = entriesRef.current.get(topic);
+    if (!entry) return;
+    try {
+      const response = await entry.device.request('Status', 8, 'StatusSNS', 4000);
+      if (entriesRef.current.get(topic) !== entry) return;
+      const statusSns =
+        response?.StatusSNS && typeof response.StatusSNS === 'object'
+          ? (response.StatusSNS as Record<string, unknown>)
+          : undefined;
+      if (!statusSns) return;
+      const time = typeof statusSns.Time === 'string' ? statusSns.Time : undefined;
+      const energy =
+        statusSns.ENERGY && typeof statusSns.ENERGY === 'object'
+          ? (statusSns.ENERGY as Record<string, unknown>)
+          : undefined;
+      if (!energy && !time) return;
+
+      // STATUS8 membawa ENERGY tanpa broadcast tele/SENSOR; gabungkan ke sensors agar
+      // metrik V/A/W & kWh langsung tampil walau perangkat tidak mengirim telemetry berkala.
+      const previousSensors =
+        entry.device.state.sensors && typeof entry.device.state.sensors === 'object'
+          ? entry.device.state.sensors
+          : {};
+      const previousEnergy =
+        previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
+          ? (previousSensors.ENERGY as Record<string, unknown>)
+          : {};
+      // Status 8 yang lebih baru boleh menimpa kWh lama. Nilai live (watt/volt/ampere)
+      // dari telemetry/SENSOR tetap dipertahankan bila sudah ada.
+      const mergedEnergy: Record<string, unknown> = { ...previousEnergy, ...(energy ?? {}) };
+      for (const [key, value] of Object.entries(previousEnergy)) {
+        if (isLiveEnergyField(key)) mergedEnergy[key] = value;
+      }
+      entry.device.state.sensors = {
+        ...previousSensors,
+        ...(time ? { Time: time } : {}),
+        ...(Object.keys(mergedEnergy).length > 0 ? { ENERGY: mergedEnergy } : {}),
+      };
+      setDevices((prev) => ({
+        ...prev,
+        [topic]: {
+          ...snapshot(entry.device, entry.meta),
+          pendingPower: prev[topic]?.pendingPower,
+        },
+      }));
+    } catch {
+      // Sebagian perangkat OpenBeken tidak menjawab Status 8; data tetap dari telemetry.
+    }
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active' || statusRef.current !== 'connected') return;
+      for (const topic of entriesRef.current.keys()) {
+        void refreshEnergy(topic);
+      }
+    });
+    return () => sub.remove();
+  }, [refreshEnergy]);
+
   const connect = useCallback(
     async (rawUrl: string, username: string, password: string): Promise<ConnectResult> => {
       const url = normalizeBrokerUrl(rawUrl);
@@ -308,6 +372,7 @@ export function useTasmotaDevices() {
             powerUnresponsive: prev[topic]?.powerUnresponsive,
           },
         }));
+        void refreshEnergy(topic);
         return view;
       }
 
@@ -339,6 +404,7 @@ export function useTasmotaDevices() {
       entry.dispose = device.on('change', publish);
       entriesRef.current.set(topic, entry);
       publish();
+      void refreshEnergy(topic);
 
       if (!device.firmware) {
         device
@@ -349,7 +415,7 @@ export function useTasmotaDevices() {
 
       return snapshot(device, entry.meta);
     },
-    [settlePendingForTopic],
+    [settlePendingForTopic, refreshEnergy],
   );
 
   const detach = useCallback((topic: string) => {
@@ -739,40 +805,6 @@ export function useTasmotaDevices() {
     },
     [],
   );
-
-  const refreshEnergy = useCallback(async (topic: string) => {
-    const entry = entriesRef.current.get(topic);
-    if (!entry) return;
-    try {
-      const energy = await entry.device.energy.read();
-      if (!energy || entriesRef.current.get(topic) !== entry) return;
-      // STATUS8 membawa ENERGY tanpa broadcast tele/SENSOR; gabungkan ke sensors agar
-      // metrik V/A/W & kWh langsung tampil walau perangkat tidak mengirim telemetry berkala.
-      const previousSensors =
-        entry.device.state.sensors && typeof entry.device.state.sensors === 'object'
-          ? entry.device.state.sensors
-          : {};
-      const previousEnergy =
-        previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
-          ? (previousSensors.ENERGY as Record<string, unknown>)
-          : {};
-      // Data telemetry/SENSOR yang sudah masuk adalah sumber utama; Status 8 hanya
-      // mengisi field yang belum ada supaya nilai live (mis. watt) tidak tertimpa 0.
-      entry.device.state.sensors = {
-        ...previousSensors,
-        ENERGY: { ...energy, ...previousEnergy },
-      };
-      setDevices((prev) => ({
-        ...prev,
-        [topic]: {
-          ...snapshot(entry.device, entry.meta),
-          pendingPower: prev[topic]?.pendingPower,
-        },
-      }));
-    } catch {
-      // Sebagian perangkat OpenBeken tidak menjawab Status 8; data tetap dari telemetry.
-    }
-  }, []);
 
   useEffect(
     () => () => {
