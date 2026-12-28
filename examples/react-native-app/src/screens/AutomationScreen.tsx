@@ -1,7 +1,6 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Calendar,
-  Clapperboard,
   Pencil,
   Play,
   Plus,
@@ -15,6 +14,7 @@ import type { AppConfig, AutomationRule, ScheduleRule, Scene } from '../types';
 import { describeAutomation, describeScene, describeSchedule, formatCountdown, nameForTopic } from '../format';
 import type { DeviceView } from '../useTasmotaDevices';
 import { Button, Card, Pill, ToggleSwitch } from '../components/ui';
+import { Pager } from '../components/Pager';
 import { SceneGlyph } from '../icons';
 import { useNow } from '../useNow';
 
@@ -49,9 +49,9 @@ export function AutomationScreen({
   onToggleAutomation: (id: string) => void;
   onCancelTimer: (id: string) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const now = useNow(1000);
   const activeTimers = [...config.timers].sort((a, b) => a.endsAt - b.endsAt);
-  const activeAutomations = config.automations.filter((a) => a.enabled).length;
 
   const confirmDelete = (
     title: string,
@@ -109,244 +109,222 @@ export function AutomationScreen({
   );
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={styles.flex}>
       <View style={styles.header}>
+        <Text style={styles.pageTitle}>Otomasi</Text>
+        <Text style={styles.pageSubtitle}>Jadwal rutin, timer, dan aturan Jika–Maka</Text>
+      </View>
+
+      <Pager
+        tabs={['Skenario', 'Jadwal', 'Timer', 'Jika–Maka']}
+        contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
+      >
         <View>
-          <Text style={styles.pageTitle}>Otomasi</Text>
-          <Text style={styles.pageSubtitle}>Jadwal rutin, timer, dan aturan Jika–Maka</Text>
-        </View>
-      </View>
-
-      <Card style={styles.summaryCard}>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryTile}>
-            <Clapperboard size={17} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.summaryValue}>{config.scenes.length}</Text>
-            <Text style={styles.summaryLabel}>Skenario</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryTile}>
-            <Calendar size={17} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.summaryValue}>{config.schedules.length}</Text>
-            <Text style={styles.summaryLabel}>Jadwal</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryTile}>
-            <Timer size={17} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.summaryValue}>{activeTimers.length}</Text>
-            <Text style={styles.summaryLabel}>Timer</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryTile}>
-            <Zap size={17} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.summaryValue}>{activeAutomations}</Text>
-            <Text style={styles.summaryLabel}>Aktif</Text>
-          </View>
-        </View>
-      </Card>
-
-      <View style={styles.sectionHead}>
-        <View style={styles.flex}>
-          <Text style={styles.sectionTitle}>Skenario Cepat</Text>
-          <Text style={styles.sectionSub}>Tap-to-Run untuk banyak perangkat sekaligus</Text>
-        </View>
-        <Button
-          label="Skenario"
-          tone="secondary"
-          compact
-          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
-          onPress={onAddScene}
-        />
-      </View>
-      {config.scenes.length === 0 ? (
-        <Card>
-          <Text style={styles.emptyText}>Belum ada skenario. Buat “Mode Tidur” atau “Mode Pergi”.</Text>
-        </Card>
-      ) : (
-        config.scenes.map((scene) => (
-          <Card key={scene.id} style={styles.itemCard}>
-            <View style={styles.itemRow}>
-              <View style={styles.sceneIconWrap}>
-                <SceneGlyph emoji={scene.emoji} size={21} color={colors.text} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.itemTitle}>{scene.name}</Text>
-                <Text style={styles.itemSub} numberOfLines={2}>
-                  {describeScene(scene, config.devices)}
-                </Text>
-              </View>
-              <Button
-                label="Jalankan"
-                tone="primary"
-                compact
-                icon={<Play size={13} color={colors.onSilver} strokeWidth={2.5} />}
-                onPress={() => onRunScene(scene)}
-              />
+          <View style={styles.sectionHead}>
+            <View style={styles.flex}>
+              <Text style={styles.sectionTitle}>Skenario Cepat</Text>
+              <Text style={styles.sectionSub}>Tap-to-Run untuk banyak perangkat sekaligus</Text>
             </View>
-            <View style={styles.itemActions}>
-              <Button
-                label="Edit"
-                tone="secondary"
-                compact
-                icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
-                onPress={() => onEditScene(scene)}
-              />
-              <Button
-                label="Hapus"
-                tone="danger"
-                compact
-                icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
-                onPress={() =>
-                  confirmDelete('Hapus skenario?', `${scene.name} akan dihapus.`, () =>
-                    onDeleteScene(scene),
-                  )
-                }
-              />
-            </View>
-          </Card>
-        ))
-      )}
-
-      <View style={styles.sectionHead}>
-        <View style={styles.flex}>
-          <Text style={styles.sectionTitle}>Jadwal Rutin</Text>
-          <Text style={styles.sectionSub}>
-            Tasmota menulis ke Timer firmware • OpenBeken disimpan lokal
-          </Text>
-        </View>
-        <Button
-          label="Jadwal"
-          tone="secondary"
-          compact
-          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
-          disabled={config.devices.length === 0}
-          onPress={() => onAddSchedule()}
-        />
-      </View>
-      {config.schedules.length === 0 ? (
-        <Card>
-          <Text style={styles.emptyText}>
-            Belum ada jadwal. Tambahkan rutinitas seperti mematikan lampu pukul 22:00.
-          </Text>
-        </Card>
-      ) : (
-        <View style={styles.listGap}>{config.schedules.map(renderSchedule)}</View>
-      )}
-
-      <View style={styles.sectionHead}>
-        <View style={styles.flex}>
-          <Text style={styles.sectionTitle}>Timer Aktif</Text>
-          <Text style={styles.sectionSub}>Hitung mundur berjalan di aplikasi</Text>
-        </View>
-      </View>
-      {activeTimers.length === 0 ? (
-        <Card>
-          <Text style={styles.emptyText}>
-            Tidak ada timer berjalan. Buka detail perangkat lalu atur Timer Hitung Mundur.
-          </Text>
-        </Card>
-      ) : (
-        <View style={styles.listGap}>
-          {activeTimers.map((timer) => {
-            const live = liveDevices[timer.deviceTopic];
-            return (
-              <View key={timer.id} style={styles.timerRow}>
-                <View style={styles.timerClockWrap}>
-                  <Timer size={20} color={colors.warnText} strokeWidth={2} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.itemTitle}>
-                    {nameForTopic(config.devices, timer.deviceTopic)}
-                  </Text>
-                  <Text style={styles.itemSub}>
-                    {timer.action === 'ON' ? 'Menyalakan' : 'Mematikan'} • sisa{' '}
-                    {formatCountdown(timer.endsAt - now)}
-                  </Text>
-                  <Text style={styles.timerLive}>
-                    Status saat ini: {live ? (live.online === false ? 'Offline' : 'Terhubung') : 'Belum tersambung'}
-                  </Text>
-                </View>
-                <Button
-                  label="Batalkan"
-                  tone="danger"
-                  compact
-                  icon={<X size={14} color={colors.dangerText} strokeWidth={2.3} />}
-                  onPress={() => onCancelTimer(timer.id)}
-                />
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      <View style={styles.sectionHead}>
-        <View style={styles.flex}>
-          <Text style={styles.sectionTitle}>Jika–Maka</Text>
-          <Text style={styles.sectionSub}>Otomasi cerdas berdasarkan waktu, matahari, daya, atau status</Text>
-        </View>
-        <Button
-          label="Otomasi"
-          tone="secondary"
-          compact
-          icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
-          disabled={config.devices.length === 0}
-          onPress={onAddAutomation}
-        />
-      </View>
-      {config.automations.length === 0 ? (
-        <Card>
-          <Text style={styles.emptyText}>
-            Belum ada aturan otomatis. Contoh: JIKA daya penanak nasi di bawah 5 W MAKA matikan
-            perangkat dan kirim notifikasi.
-          </Text>
-        </Card>
-      ) : (
-        <View style={styles.listGap}>
-          {config.automations.map((rule) => (
-            <Card key={rule.id} style={styles.itemCard}>
-              <View style={styles.itemRow}>
-                <View style={styles.ruleIconWrap}>
-                  <Zap size={20} color={colors.text} strokeWidth={2.1} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.itemTitle}>{rule.name}</Text>
-                  <Text style={styles.itemSub}>{describeAutomation(rule, config.devices)}</Text>
-                </View>
-                <ToggleSwitch
-                  value={rule.enabled}
-                  onValueChange={() => onToggleAutomation(rule.id)}
-                />
-              </View>
-              <View style={styles.itemActions}>
-                <Button
-                  label="Edit"
-                  tone="secondary"
-                  compact
-                  icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
-                  onPress={() => onEditAutomation(rule)}
-                />
-                <Button
-                  label="Hapus"
-                  tone="danger"
-                  compact
-                  icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
-                  onPress={() =>
-                    confirmDelete('Hapus otomasi?', `${rule.name} akan dihapus.`, () =>
-                      onDeleteAutomation(rule),
-                    )
-                  }
-                />
-              </View>
+            <Button
+              label="Skenario"
+              tone="secondary"
+              compact
+              icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+              onPress={onAddScene}
+            />
+          </View>
+          {config.scenes.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyText}>Belum ada skenario. Buat “Mode Tidur” atau “Mode Pergi”.</Text>
             </Card>
-          ))}
+          ) : (
+            config.scenes.map((scene) => (
+              <Card key={scene.id} style={styles.itemCard}>
+                <View style={styles.itemRow}>
+                  <View style={styles.sceneIconWrap}>
+                    <SceneGlyph emoji={scene.emoji} size={21} color={colors.text} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.itemTitle}>{scene.name}</Text>
+                    <Text style={styles.itemSub} numberOfLines={2}>
+                      {describeScene(scene, config.devices)}
+                    </Text>
+                  </View>
+                  <Button
+                    label="Jalankan"
+                    tone="primary"
+                    compact
+                    icon={<Play size={13} color={colors.onSilver} strokeWidth={2.5} />}
+                    onPress={() => onRunScene(scene)}
+                  />
+                </View>
+                <View style={styles.itemActions}>
+                  <Button
+                    label="Edit"
+                    tone="secondary"
+                    compact
+                    icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
+                    onPress={() => onEditScene(scene)}
+                  />
+                  <Button
+                    label="Hapus"
+                    tone="danger"
+                    compact
+                    icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
+                    onPress={() =>
+                      confirmDelete('Hapus skenario?', `${scene.name} akan dihapus.`, () =>
+                        onDeleteScene(scene),
+                      )
+                    }
+                  />
+                </View>
+              </Card>
+            ))
+          )}
         </View>
-      )}
-      <View style={{ height: spacing.md }} />
-    </ScrollView>
+
+        <View>
+          <View style={styles.sectionHead}>
+            <View style={styles.flex}>
+              <Text style={styles.sectionTitle}>Jadwal Rutin</Text>
+              <Text style={styles.sectionSub}>
+                Tasmota menulis ke Timer firmware • OpenBeken disimpan lokal
+              </Text>
+            </View>
+            <Button
+              label="Jadwal"
+              tone="secondary"
+              compact
+              icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+              disabled={config.devices.length === 0}
+              onPress={() => onAddSchedule()}
+            />
+          </View>
+          {config.schedules.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyText}>
+                Belum ada jadwal. Tambahkan rutinitas seperti mematikan lampu pukul 22:00.
+              </Text>
+            </Card>
+          ) : (
+            <View style={styles.listGap}>{config.schedules.map(renderSchedule)}</View>
+          )}
+        </View>
+
+        <View>
+          <View style={styles.sectionHead}>
+            <View style={styles.flex}>
+              <Text style={styles.sectionTitle}>Timer Aktif</Text>
+              <Text style={styles.sectionSub}>Hitung mundur berjalan di aplikasi</Text>
+            </View>
+          </View>
+          {activeTimers.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyText}>
+                Tidak ada timer berjalan. Buka detail perangkat lalu atur Timer Hitung Mundur.
+              </Text>
+            </Card>
+          ) : (
+            <View style={styles.listGap}>
+              {activeTimers.map((timer) => {
+                const live = liveDevices[timer.deviceTopic];
+                return (
+                  <View key={timer.id} style={styles.timerRow}>
+                    <View style={styles.timerClockWrap}>
+                      <Timer size={20} color={colors.warnText} strokeWidth={2} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.itemTitle}>
+                        {nameForTopic(config.devices, timer.deviceTopic)}
+                      </Text>
+                      <Text style={styles.itemSub}>
+                        {timer.action === 'ON' ? 'Menyalakan' : 'Mematikan'} • sisa{' '}
+                        {formatCountdown(timer.endsAt - now)}
+                      </Text>
+                      <Text style={styles.timerLive}>
+                        Status saat ini: {live ? (live.online === false ? 'Offline' : 'Terhubung') : 'Belum tersambung'}
+                      </Text>
+                    </View>
+                    <Button
+                      label="Batalkan"
+                      tone="danger"
+                      compact
+                      icon={<X size={14} color={colors.dangerText} strokeWidth={2.3} />}
+                      onPress={() => onCancelTimer(timer.id)}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        <View>
+          <View style={styles.sectionHead}>
+            <View style={styles.flex}>
+              <Text style={styles.sectionTitle}>Jika–Maka</Text>
+              <Text style={styles.sectionSub}>Otomasi cerdas berdasarkan waktu, matahari, daya, atau status</Text>
+            </View>
+            <Button
+              label="Otomasi"
+              tone="secondary"
+              compact
+              icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+              disabled={config.devices.length === 0}
+              onPress={onAddAutomation}
+            />
+          </View>
+          {config.automations.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyText}>
+                Belum ada aturan otomatis. Contoh: JIKA daya penanak nasi di bawah 5 W MAKA matikan
+                perangkat dan kirim notifikasi.
+              </Text>
+            </Card>
+          ) : (
+            <View style={styles.listGap}>
+              {config.automations.map((rule) => (
+                <Card key={rule.id} style={styles.itemCard}>
+                  <View style={styles.itemRow}>
+                    <View style={styles.ruleIconWrap}>
+                      <Zap size={20} color={colors.text} strokeWidth={2.1} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.itemTitle}>{rule.name}</Text>
+                      <Text style={styles.itemSub}>{describeAutomation(rule, config.devices)}</Text>
+                    </View>
+                    <ToggleSwitch
+                      value={rule.enabled}
+                      onValueChange={() => onToggleAutomation(rule.id)}
+                    />
+                  </View>
+                  <View style={styles.itemActions}>
+                    <Button
+                      label="Edit"
+                      tone="secondary"
+                      compact
+                      icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
+                      onPress={() => onEditAutomation(rule)}
+                    />
+                    <Button
+                      label="Hapus"
+                      tone="danger"
+                      compact
+                      icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
+                      onPress={() =>
+                        confirmDelete('Hapus otomasi?', `${rule.name} akan dihapus.`, () =>
+                          onDeleteAutomation(rule),
+                        )
+                      }
+                    />
+                  </View>
+                </Card>
+              ))}
+            </View>
+          )}
+        </View>
+      </Pager>
+    </View>
   );
 }
 
@@ -354,13 +332,10 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  content: {
+  header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-  },
-  header: {
-    marginBottom: spacing.lg,
+    paddingBottom: spacing.xs,
   },
   pageTitle: {
     color: colors.text,
@@ -374,41 +349,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 4,
   },
-  summaryCard: {
-    padding: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  summaryTile: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 42,
-    backgroundColor: colors.border,
-  },
-  summaryValue: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: spacing.xs,
-  },
-  summaryLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
-  },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.sm,
     marginBottom: spacing.md,
   },
   sectionTitle: {

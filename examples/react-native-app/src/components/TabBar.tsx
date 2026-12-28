@@ -82,7 +82,8 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 48,
     height: 32,
-    borderRadius: radii.pill,
+    borderRadius: 999,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -90,6 +91,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHigher,
     borderWidth: 1,
     borderColor: colors.borderStrong,
+    borderRadius: 999,
+    overflow: 'hidden',
   },
   label: {
     color: colors.muted,

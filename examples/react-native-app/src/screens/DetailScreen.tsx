@@ -13,9 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Calendar,
-  ChevronDown,
   ChevronLeft,
-  ChevronUp,
   Gauge,
   Plug,
   Plus,
@@ -40,6 +38,7 @@ import {
   devicePowerChannels,
   devicePowerState,
   formatKwh,
+  formatWattParts,
   getDeviceMetrics,
   deviceIp,
 } from '../metrics';
@@ -49,6 +48,7 @@ import {
   formatRelativeTime,
 } from '../format';
 import { Button, Card, Chip, Input, Pill } from '../components/ui';
+import { Pager } from '../components/Pager';
 import { useNow } from '../useNow';
 
 const TIMER_PRESETS = [5, 15, 30, 60, 120];
@@ -153,7 +153,6 @@ export function DetailScreen({
   const [timerMinutes, setTimerMinutes] = useState('30');
   const [timerAction, setTimerAction] = useState<'ON' | 'OFF'>('OFF');
   const [timerError, setTimerError] = useState<string | null>(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [powerOnState, setPowerOnState] = useState<PowerOnState>(meta.powerOnState ?? '3');
   const [powerCal, setPowerCal] = useState(meta.powerCal ?? '');
   const [voltageCal, setVoltageCal] = useState(meta.voltageCal ?? '');
@@ -181,7 +180,6 @@ export function DetailScreen({
     setEditRoom(meta.room);
     setCalMessage(null);
     setTimerError(null);
-    setShowAdvanced(false);
     setChartMode('daily');
   }, [meta.topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -190,6 +188,9 @@ export function DetailScreen({
   }, [meta.topic, onRefresh]);
 
   const metrics = useMemo(() => getDeviceMetrics(device), [device]);
+  const powerText = metrics.hasPower
+    ? formatWattParts(metrics.powerW)
+    : { value: '--', unit: 'W' };
   const isOn = devicePowerState(device, channel);
   const pending = Boolean(device?.pendingPower?.[channel]);
   const offline = !connected || !device || device.online === false;
@@ -326,328 +327,323 @@ export function DetailScreen({
         : 'Mendeteksi...';
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.header}>
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
-        >
-          <ChevronLeft size={22} color={colors.text} strokeWidth={2.2} />
-        </Pressable>
-        <View style={styles.flex}>
-          <Text style={styles.title} numberOfLines={1}>
-            {meta.name}
-          </Text>
-          <Text style={styles.subtitle}>
-            {meta.room} • {meta.topic}
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.statusPill,
-            offline ? styles.statusPillOffline : styles.statusPillOnline,
-          ]}
-        >
-          <View style={[styles.statusDot, offline ? styles.dotOffline : styles.dotOnline]} />
-          <Text style={[styles.statusText, { color: offline ? colors.dangerText : colors.successText }]}>
-            {!connected ? 'Terputus' : device?.online === false ? 'Offline' : isOn ? 'Nyala' : 'Mati'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.hero}>
-        <View style={styles.powerArea}>
+    <View style={styles.flex}>
+      <View style={styles.top}>
+        <View style={styles.header}>
           <Pressable
-            onPress={updateChannelPower}
-            disabled={offline || pending}
+            onPress={onBack}
             accessibilityRole="button"
-            accessibilityLabel={isOn ? 'Matikan perangkat' : 'Nyalakan perangkat'}
-            style={({ pressed }) => [
-              styles.powerHalo,
-              isOn && !offline && styles.powerHaloOn,
-              pressed && !offline && !pending && { transform: [{ scale: 0.96 }] },
-              (offline || pending) && { opacity: 0.7 },
+            accessibilityLabel="Kembali"
+            style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
+          >
+            <ChevronLeft size={22} color={colors.text} strokeWidth={2.2} />
+          </Pressable>
+          <View style={styles.flex}>
+            <Text style={styles.title} numberOfLines={1}>
+              {meta.name}
+            </Text>
+            <Text style={styles.subtitle}>
+              {meta.room} • {meta.topic}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statusPill,
+              offline ? styles.statusPillOffline : styles.statusPillOnline,
             ]}
           >
-            <View style={[styles.powerCircle, isOn && !offline && styles.powerCircleOn]}>
-              {isOn && !offline ? (
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={silverGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              ) : null}
-              {pending ? (
-                <ActivityIndicator color={isOn && !offline ? colors.onSilver : colors.silver} size="large" />
-              ) : (
-                <Power
-                  size={58}
-                  color={isOn && !offline ? colors.onSilver : colors.muted}
-                  strokeWidth={1.8}
-                />
-              )}
-            </View>
-          </Pressable>
-          <Text style={[styles.powerState, isOn && !offline && styles.powerStateOn]}>
-            {offline ? 'Perangkat Offline' : pending ? 'Menyinkronkan...' : isOn ? 'Nyala' : 'Mati'}
-          </Text>
-          <Text style={styles.powerHint}>
-            {pending
-              ? 'Menunggu konfirmasi perangkat (maks. 3 detik)'
-              : offline
-                ? 'Periksa daya listrik & koneksi Wi-Fi perangkat'
-                : 'Ketuk tombol untuk menyalakan atau mematikan'}
-          </Text>
-          {channels.length > 1 ? (
-            <View style={styles.channelRow}>
-              {channels.map((item) => (
-                <Chip
-                  key={item}
-                  label={`Channel ${item}`}
-                  active={channel === item}
-                  onPress={() => {
-                    void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
-                    setChannel(item);
-                  }}
-                />
-              ))}
-            </View>
-          ) : null}
+            <View style={[styles.statusDot, offline ? styles.dotOffline : styles.dotOnline]} />
+            <Text style={[styles.statusText, { color: offline ? colors.dangerText : colors.successText }]}>
+              {!connected ? 'Terputus' : device?.online === false ? 'Offline' : isOn ? 'Nyala' : 'Mati'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.hero}>
+          <View style={styles.powerArea}>
+            <Pressable
+              onPress={updateChannelPower}
+              disabled={offline || pending}
+              accessibilityRole="button"
+              accessibilityLabel={isOn ? 'Matikan perangkat' : 'Nyalakan perangkat'}
+              style={({ pressed }) => [
+                styles.powerHalo,
+                isOn && !offline && styles.powerHaloOn,
+                pressed && !offline && !pending && { transform: [{ scale: 0.96 }] },
+                (offline || pending) && { opacity: 0.7 },
+              ]}
+            >
+              <View style={[styles.powerCircle, isOn && !offline && styles.powerCircleOn]}>
+                {isOn && !offline ? (
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={silverGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : null}
+                {pending ? (
+                  <ActivityIndicator color={isOn && !offline ? colors.onSilver : colors.silver} size="small" />
+                ) : (
+                  <Power
+                    size={38}
+                    color={isOn && !offline ? colors.onSilver : colors.muted}
+                    strokeWidth={1.8}
+                  />
+                )}
+              </View>
+            </Pressable>
+            <Text style={[styles.powerState, isOn && !offline && styles.powerStateOn]}>
+              {offline ? 'Perangkat Offline' : pending ? 'Menyinkronkan...' : isOn ? 'Nyala' : 'Mati'}
+            </Text>
+            <Text style={styles.powerHint}>
+              {pending
+                ? 'Menunggu konfirmasi perangkat (maks. 3 detik)'
+                : offline
+                  ? 'Periksa daya listrik & koneksi Wi-Fi perangkat'
+                  : 'Ketuk tombol untuk menyalakan atau mematikan'}
+            </Text>
+            {channels.length > 1 ? (
+              <View style={styles.channelRow}>
+                {channels.map((item) => (
+                  <Chip
+                    key={item}
+                    label={`Channel ${item}`}
+                    active={channel === item}
+                    onPress={() => {
+                      void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
+                      setChannel(item);
+                    }}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
         </View>
       </View>
 
-      <Card>
-        <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>Smart Plug Monitor</Text>
-          <Pill
-            label={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'Live' : 'Tanpa meteran'}
-            tone={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'success' : 'neutral'}
-          />
-        </View>
-        <View style={styles.metricGrid}>
-          <View style={styles.metricTile}>
-            <Zap size={18} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.metricValue}>
-              {metrics.hasVoltage ? Math.round(metrics.voltageV) : '--'}
-              <Text style={styles.metricUnit}> V</Text>
-            </Text>
-            <Text style={styles.metricLabel}>Tegangan</Text>
-          </View>
-          <View style={styles.metricTile}>
-            <Plug size={18} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.metricValue}>
-              {metrics.hasCurrent ? metrics.currentA.toFixed(2) : '--'}
-              <Text style={styles.metricUnit}> A</Text>
-            </Text>
-            <Text style={styles.metricLabel}>Arus</Text>
-          </View>
-          <View style={[styles.metricTile, styles.metricTileAccent]}>
-            <Gauge size={18} color={colors.text} strokeWidth={2} />
-            <Text style={styles.metricValue}>
-              {metrics.hasPower ? Math.round(metrics.powerW) : '--'}
-              <Text style={styles.metricUnit}> W</Text>
-            </Text>
-            <Text style={styles.metricLabel}>Daya</Text>
-          </View>
-        </View>
-
-        <View style={styles.chartHead}>
-          <View style={styles.flex}>
-            <Text style={styles.chartTitle}>Pemakaian Listrik</Text>
-            <Text style={styles.chartSub}>
-              Hari ini {formatKwh(metricsValues.todayValue)} • Bulan ini {formatKwh(metricsValues.monthTotal)}
-            </Text>
-          </View>
-          <View style={styles.chartToggle}>
-            <Pressable
-              onPress={() => setChartMode('daily')}
-              style={[styles.chartToggleBtn, chartMode === 'daily' && styles.chartToggleActive]}
-            >
-              <Text style={[styles.chartToggleText, chartMode === 'daily' && styles.chartToggleTextActive]}>
-                Harian
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setChartMode('monthly')}
-              style={[styles.chartToggleBtn, chartMode === 'monthly' && styles.chartToggleActive]}
-            >
-              <Text style={[styles.chartToggleText, chartMode === 'monthly' && styles.chartToggleTextActive]}>
-                Bulanan
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-        {chartMode === 'daily' ? (
-          <Chart values={metricsValues.daily} labels={metricsValues.dailyLabels} mode="daily" />
-        ) : (
-          <Chart values={metricsValues.monthly} labels={metricsValues.monthlyLabels} mode="monthly" />
-        )}
-        <Text style={styles.chartHint}>
-          kWh dari firmware dipakai saat tersedia; kekurangan dihitung dari akumulasi daya lokal saat
-          aplikasi terhubung.
-        </Text>
-      </Card>
-
-      <Card>
-        <View style={styles.cardHead}>
-          <View style={styles.cardTitleRow}>
-            <Timer size={18} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.cardTitle}>Timer Hitung Mundur</Text>
-          </View>
-          <Pill label={activeTimer ? 'Aktif' : 'Siap'} tone={activeTimer ? 'accent' : 'neutral'} />
-        </View>
-        {activeTimer ? (
-          <View style={styles.timerActive}>
-            <View style={styles.flex}>
-              <Text style={styles.timerCountdown}>{formatCountdown(activeTimer.endsAt - now)}</Text>
-              <Text style={styles.timerSub}>
-                Akan {activeTimer.action === 'ON' ? 'menyalakan' : 'mematikan'} {meta.name}
-              </Text>
+      <Pager
+        tabs={['Monitor', 'Timer', 'Jadwal', 'Lanjutan']}
+        contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
+      >
+        <View>
+          <Card>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>Smart Plug Monitor</Text>
+              <Pill
+                label={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'Live' : 'Tanpa meteran'}
+                tone={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'success' : 'neutral'}
+              />
             </View>
-            <Button
-              label="Batalkan"
-              tone="danger"
-              compact
-              onPress={() => {
-                void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
-                onCancelTimer(activeTimer.id);
-              }}
-            />
-          </View>
-        ) : (
-          <Text style={styles.bodyText}>
-            Atur hitung mundur untuk mematikan atau menyalakan perangkat secara otomatis.
-          </Text>
-        )}
-        <View style={styles.chipRow}>
-          {TIMER_PRESETS.map((preset) => (
-            <Chip
-              key={preset}
-              label={`${preset} m`}
-              active={timerMinutes === String(preset)}
-              onPress={() => setTimerMinutes(String(preset))}
-            />
-          ))}
-        </View>
-        <View style={styles.timerFormRow}>
-          <Input
-            value={timerMinutes}
-            onChangeText={setTimerMinutes}
-            keyboardType="numeric"
-            placeholder="Menit"
-            style={styles.timerInput}
-          />
-          <View style={styles.timerActionRow}>
-            <Chip
-              label="Matikan"
-              active={timerAction === 'OFF'}
-              onPress={() => setTimerAction('OFF')}
-            />
-            <Chip
-              label="Nyalakan"
-              active={timerAction === 'ON'}
-              onPress={() => setTimerAction('ON')}
-            />
-          </View>
-        </View>
-        {timerError ? <Text style={styles.errorText}>{timerError}</Text> : null}
-        <Button
-          label={`Mulai Timer ${timerAction === 'ON' ? 'Nyala' : 'Mati'}`}
-          tone="primary"
-          onPress={startTimer}
-          style={{ marginTop: 10 }}
-        />
-      </Card>
+            <View style={styles.metricGrid}>
+              <View style={styles.metricTile}>
+                <Zap size={18} color={colors.muted} strokeWidth={2} />
+                <Text style={styles.metricValue}>
+                  {metrics.hasVoltage ? Math.round(metrics.voltageV) : '--'}
+                  <Text style={styles.metricUnit}> V</Text>
+                </Text>
+                <Text style={styles.metricLabel}>Tegangan</Text>
+              </View>
+              <View style={styles.metricTile}>
+                <Plug size={18} color={colors.muted} strokeWidth={2} />
+                <Text style={styles.metricValue}>
+                  {metrics.hasCurrent ? metrics.currentA.toFixed(2) : '--'}
+                  <Text style={styles.metricUnit}> A</Text>
+                </Text>
+                <Text style={styles.metricLabel}>Arus</Text>
+              </View>
+              <View style={[styles.metricTile, styles.metricTileAccent]}>
+                <Gauge size={18} color={colors.text} strokeWidth={2} />
+                <Text style={styles.metricValue}>
+                  {powerText.value}
+                  <Text style={styles.metricUnit}> {powerText.unit}</Text>
+                </Text>
+                <Text style={styles.metricLabel}>Daya</Text>
+              </View>
+            </View>
 
-      <Card>
-        <View style={styles.cardHead}>
-          <View style={styles.cardTitleRow}>
-            <Calendar size={18} color={colors.muted} strokeWidth={2} />
-            <Text style={styles.cardTitle}>Jadwal Rutin</Text>
-          </View>
-          <Button
-            label="Tambah"
-            tone="secondary"
-            compact
-            icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
-            onPress={() => onAddSchedule(meta.topic)}
-          />
-        </View>
-        {deviceSchedules.length === 0 ? (
-          <Text style={styles.bodyText}>
-            Belum ada jadwal untuk perangkat ini. Jadwal Tasmota ditulis ke memori Timer firmware;
-            OpenBeken disimpan lokal saat aplikasi aktif.
-          </Text>
-        ) : (
-          deviceSchedules.map((schedule) => (
-            <View key={schedule.id} style={styles.scheduleRow}>
-              <View style={styles.scheduleTimeBox}>
-                <Text style={styles.scheduleTime}>{schedule.time}</Text>
-                <Text style={styles.scheduleAction}>
-                  {schedule.action === 'ON' ? 'Nyala' : 'Mati'}
+            <View style={styles.chartHead}>
+              <View style={styles.flex}>
+                <Text style={styles.chartTitle}>Pemakaian Listrik</Text>
+                <Text style={styles.chartSub}>
+                  Hari ini {formatKwh(metricsValues.todayValue)} • Bulan ini {formatKwh(metricsValues.monthTotal)}
                 </Text>
               </View>
-              <View style={styles.flex}>
-                <Text style={styles.scheduleDesc}>{describeSchedule(schedule, config.devices)}</Text>
-                <View style={styles.pillRow}>
-                  <Pill
-                    label={schedule.firmwareStored ? 'Tersimpan di perangkat' : 'Lokal (app aktif)'}
-                    tone={schedule.firmwareStored ? 'success' : 'warn'}
-                  />
-                  {!schedule.enabled ? <Pill label="Nonaktif" /> : null}
-                </View>
+              <View style={styles.chartToggle}>
+                <Pressable
+                  onPress={() => setChartMode('daily')}
+                  style={[styles.chartToggleBtn, chartMode === 'daily' && styles.chartToggleActive]}
+                >
+                  <Text style={[styles.chartToggleText, chartMode === 'daily' && styles.chartToggleTextActive]}>
+                    Harian
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setChartMode('monthly')}
+                  style={[styles.chartToggleBtn, chartMode === 'monthly' && styles.chartToggleActive]}
+                >
+                  <Text style={[styles.chartToggleText, chartMode === 'monthly' && styles.chartToggleTextActive]}>
+                    Bulanan
+                  </Text>
+                </Pressable>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Hapus jadwal"
-                onPress={() => {
-                  void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
-                  onDeleteSchedule(schedule.id);
-                }}
-                style={styles.deleteButton}
-              >
-                <Trash2 size={15} color={colors.dangerText} strokeWidth={2.1} />
-              </Pressable>
             </View>
-          ))
-        )}
-      </Card>
-
-      <Card style={styles.advancedCard}>
-        <Pressable
-          onPress={() => setShowAdvanced((v) => !v)}
-          accessibilityRole="button"
-          style={styles.advancedHead}
-        >
-          <View style={styles.gearWrap}>
-            <Settings size={19} color={colors.text} strokeWidth={2} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Pengaturan Lanjutan</Text>
-            <Text style={styles.bodyText}>
-              Power-On State, kalibrasi daya, dan info IP/MQTT
+            {chartMode === 'daily' ? (
+              <Chart values={metricsValues.daily} labels={metricsValues.dailyLabels} mode="daily" />
+            ) : (
+              <Chart values={metricsValues.monthly} labels={metricsValues.monthlyLabels} mode="monthly" />
+            )}
+            <Text style={styles.chartHint}>
+              kWh dari firmware dipakai saat tersedia; kekurangan dihitung dari akumulasi daya lokal saat
+              aplikasi terhubung.
             </Text>
-          </View>
-          {showAdvanced ? (
-            <ChevronUp size={20} color={colors.muted} strokeWidth={2.2} />
-          ) : (
-            <ChevronDown size={20} color={colors.muted} strokeWidth={2.2} />
-          )}
-        </Pressable>
+          </Card>
+        </View>
 
-        {showAdvanced ? (
-          <View style={styles.advancedBody}>
+        <View>
+          <Card>
+            <View style={styles.cardHead}>
+              <View style={styles.cardTitleRow}>
+                <Timer size={18} color={colors.muted} strokeWidth={2} />
+                <Text style={styles.cardTitle}>Timer Hitung Mundur</Text>
+              </View>
+              <Pill label={activeTimer ? 'Aktif' : 'Siap'} tone={activeTimer ? 'accent' : 'neutral'} />
+            </View>
+            {activeTimer ? (
+              <View style={styles.timerActive}>
+                <View style={styles.flex}>
+                  <Text style={styles.timerCountdown}>{formatCountdown(activeTimer.endsAt - now)}</Text>
+                  <Text style={styles.timerSub}>
+                    Akan {activeTimer.action === 'ON' ? 'menyalakan' : 'mematikan'} {meta.name}
+                  </Text>
+                </View>
+                <Button
+                  label="Batalkan"
+                  tone="danger"
+                  compact
+                  onPress={() => {
+                    void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
+                    onCancelTimer(activeTimer.id);
+                  }}
+                />
+              </View>
+            ) : (
+              <Text style={styles.bodyText}>
+                Atur hitung mundur untuk mematikan atau menyalakan perangkat secara otomatis.
+              </Text>
+            )}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipScrollRow}
+              style={styles.chipScroll}
+            >
+              {TIMER_PRESETS.map((preset) => (
+                <Chip
+                  key={preset}
+                  label={`${preset} m`}
+                  active={timerMinutes === String(preset)}
+                  onPress={() => setTimerMinutes(String(preset))}
+                />
+              ))}
+            </ScrollView>
+            <View style={styles.timerFormRow}>
+              <Input
+                value={timerMinutes}
+                onChangeText={setTimerMinutes}
+                keyboardType="numeric"
+                placeholder="Menit"
+                style={styles.timerInput}
+              />
+              <View style={styles.timerActionRow}>
+                <Chip
+                  label="Matikan"
+                  active={timerAction === 'OFF'}
+                  onPress={() => setTimerAction('OFF')}
+                />
+                <Chip
+                  label="Nyalakan"
+                  active={timerAction === 'ON'}
+                  onPress={() => setTimerAction('ON')}
+                />
+              </View>
+            </View>
+            {timerError ? <Text style={styles.errorText}>{timerError}</Text> : null}
+            <Button
+              label={`Mulai Timer ${timerAction === 'ON' ? 'Nyala' : 'Mati'}`}
+              tone="primary"
+              onPress={startTimer}
+              style={{ marginTop: 10 }}
+            />
+          </Card>
+        </View>
+
+        <View>
+          <Card>
+            <View style={styles.cardHead}>
+              <View style={styles.cardTitleRow}>
+                <Calendar size={18} color={colors.muted} strokeWidth={2} />
+                <Text style={styles.cardTitle}>Jadwal Rutin</Text>
+              </View>
+              <Button
+                label="Tambah"
+                tone="secondary"
+                compact
+                icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+                onPress={() => onAddSchedule(meta.topic)}
+              />
+            </View>
+            {deviceSchedules.length === 0 ? (
+              <Text style={styles.bodyText}>
+                Belum ada jadwal untuk perangkat ini. Jadwal Tasmota ditulis ke memori Timer firmware;
+                OpenBeken disimpan lokal saat aplikasi aktif.
+              </Text>
+            ) : (
+              deviceSchedules.map((schedule) => (
+                <View key={schedule.id} style={styles.scheduleRow}>
+                  <View style={styles.scheduleTimeBox}>
+                    <Text style={styles.scheduleTime}>{schedule.time}</Text>
+                    <Text style={styles.scheduleAction}>
+                      {schedule.action === 'ON' ? 'Nyala' : 'Mati'}
+                    </Text>
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.scheduleDesc}>{describeSchedule(schedule, config.devices)}</Text>
+                    <View style={styles.pillRow}>
+                      <Pill
+                        label={schedule.firmwareStored ? 'Tersimpan di perangkat' : 'Lokal (app aktif)'}
+                        tone={schedule.firmwareStored ? 'success' : 'warn'}
+                      />
+                      {!schedule.enabled ? <Pill label="Nonaktif" /> : null}
+                    </View>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Hapus jadwal"
+                    onPress={() => {
+                      void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
+                      onDeleteSchedule(schedule.id);
+                    }}
+                    style={styles.deleteButton}
+                  >
+                    <Trash2 size={15} color={colors.dangerText} strokeWidth={2.1} />
+                  </Pressable>
+                </View>
+              ))
+            )}
+          </Card>
+        </View>
+
+        <View>
+          <Card style={styles.advancedCard}>
+            <View style={styles.cardHead}>
+              <View style={styles.cardTitleRow}>
+                <Settings size={18} color={colors.muted} strokeWidth={2} />
+                <Text style={styles.cardTitle}>Pengaturan Lanjutan</Text>
+              </View>
+            </View>
+
             <Text style={styles.advLabel}>Power-On State (saat listrik kembali)</Text>
             <View style={styles.chipRow}>
               {POWER_ON_STATES.map((item) => (
@@ -759,10 +755,10 @@ export function DetailScreen({
 
             <View style={styles.divider} />
             <Button label="Hapus Perangkat" tone="danger" onPress={confirmDelete} />
-          </View>
-        ) : null}
-      </Card>
-    </ScrollView>
+          </Card>
+        </View>
+      </Pager>
+    </View>
   );
 }
 
@@ -781,16 +777,15 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  content: {
+  top: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 36,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   backButton: {
     width: 42,
@@ -850,17 +845,17 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: spacing.xxl,
+    paddingVertical: spacing.lg,
     paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
     ...shadows.card,
   },
   powerArea: {
     alignItems: 'center',
   },
   powerHalo: {
-    width: 188,
-    height: 188,
+    width: 132,
+    height: 132,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -873,8 +868,8 @@ const styles = StyleSheet.create({
     borderColor: colors.silverBorder,
   },
   powerCircle: {
-    width: 142,
-    height: 142,
+    width: 96,
+    height: 96,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 2,
@@ -895,9 +890,9 @@ const styles = StyleSheet.create({
   },
   powerState: {
     color: colors.muted,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
   },
   powerStateOn: {
     color: colors.text,
@@ -907,12 +902,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 3,
   },
   channelRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
@@ -1094,6 +1089,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.md,
   },
+  chipScroll: {
+    marginTop: spacing.md,
+  },
+  chipScrollRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingRight: spacing.sm,
+  },
   timerFormRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1165,25 +1168,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   advancedCard: {
-    paddingBottom: spacing.md,
-  },
-  advancedHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  gearWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.input,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  advancedBody: {
-    marginTop: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   advLabel: {
     color: colors.text,

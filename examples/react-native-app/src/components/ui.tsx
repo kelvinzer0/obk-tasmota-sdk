@@ -224,6 +224,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     padding: spacing.lg,
     marginBottom: spacing.lg,
+    overflow: 'hidden',
   },
   pill: {
     borderRadius: radii.pill,
@@ -288,7 +289,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radii.pill,
+    borderRadius: 999,
+    overflow: 'hidden',
     paddingHorizontal: 14,
     paddingVertical: 9,
   },

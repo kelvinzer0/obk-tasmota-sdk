@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -6,6 +6,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 import { House, Pencil, Plus, Sofa, Wifi, Zap } from 'lucide-react-native';
 import { colors, radii, spacing } from '../theme';
@@ -50,7 +51,10 @@ export function HomeScreen({
 }) {
   const { width } = useWindowDimensions();
   const [room, setRoom] = useState('Semua');
+  const [devicePage, setDevicePage] = useState(0);
+  const devicePagerRef = useRef<ScrollViewInstance>(null);
   const connected = status === 'connected';
+  const devicePageWidth = Math.max(1, width - spacing.lg * 2);
 
   const roomList = useMemo(() => {
     const unique = Array.from(new Set(config.devices.map((d) => d.room)));
@@ -62,6 +66,28 @@ export function HomeScreen({
     () => config.devices.filter((d) => activeRoom === 'Semua' || d.room === activeRoom),
     [config.devices, activeRoom],
   );
+
+  // Beranda hanya bergeser (pager) jika perangkat lebih dari 4; tiap halaman 4 kartu (2x2).
+  const devicePages = useMemo(() => {
+    if (filteredDevices.length <= 4) return [];
+    const pages: PairedDevice[][] = [];
+    for (let i = 0; i < filteredDevices.length; i += 4) {
+      pages.push(filteredDevices.slice(i, i + 4));
+    }
+    return pages;
+  }, [filteredDevices]);
+
+  useEffect(() => {
+    setDevicePage(0);
+    devicePagerRef.current?.scrollTo({ x: 0, animated: false });
+  }, [activeRoom]);
+
+  useEffect(() => {
+    if (devicePage > devicePages.length - 1) {
+      setDevicePage(0);
+      devicePagerRef.current?.scrollTo({ x: 0, animated: false });
+    }
+  }, [devicePage, devicePages.length]);
 
   const totalWatt = useMemo(
     () =>
@@ -118,7 +144,8 @@ export function HomeScreen({
           <View style={styles.weatherRow}>
             <WeatherGlyph kind={weather.icon} size={16} color={colors.muted} />
             <Text style={styles.weatherText}>
-              {weather.label} • {weather.temp} • Lokal
+              {weather.label}
+              {weather.temp ? ` • ${weather.temp}` : ''} • Lokal
             </Text>
           </View>
         </View>
@@ -281,6 +308,43 @@ export function HomeScreen({
           title="Belum ada perangkat di ruangan ini"
           body="Pindah ke tab Semua Perangkat atau tambahkan perangkat baru lalu pilih ruangan ini."
         />
+      ) : devicePages.length > 1 ? (
+        <>
+          <ScrollView
+            ref={devicePagerRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(event) => {
+              const next = Math.round(event.nativeEvent.contentOffset.x / devicePageWidth);
+              setDevicePage(Math.max(0, Math.min(devicePages.length - 1, next)));
+            }}
+          >
+            {devicePages.map((pageDevices, index) => (
+              <View key={index} style={[styles.grid, { width: devicePageWidth }]}>
+                {pageDevices.map((meta) => (
+                  <DeviceCard
+                    key={meta.topic}
+                    meta={meta}
+                    live={liveDevices[meta.topic]}
+                    connected={connected}
+                    width={cardWidth}
+                    onPress={() => onOpenDevice(meta.topic)}
+                    onToggle={() => toggleDevice(meta)}
+                  />
+                ))}
+              </View>
+            ))}
+          </ScrollView>
+          <View style={styles.pageDots}>
+            {devicePages.map((_, index) => (
+              <View
+                key={index}
+                style={[styles.pageDot, index === devicePage && styles.pageDotActive]}
+              />
+            ))}
+          </View>
+        </>
       ) : (
         <View style={styles.grid}>
           {filteredDevices.map((meta) => (
@@ -558,6 +622,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+  },
+  pageDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 2,
+    marginBottom: spacing.sm,
+  },
+  pageDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: colors.borderStrong,
+  },
+  pageDotActive: {
+    width: 18,
+    backgroundColor: colors.silver,
   },
   emptyWrap: {
     paddingVertical: spacing.xs,

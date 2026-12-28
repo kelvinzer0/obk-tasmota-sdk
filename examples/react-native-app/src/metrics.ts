@@ -163,10 +163,18 @@ export function deviceIp(device?: DeviceView): string | undefined {
   return findString(device.values, ['ipaddress', 'ip', 'ipaddr', 'ipv4']) ?? findString(device.sensors, ['ipaddress', 'ip']);
 }
 
+export function formatWattParts(w: number): { value: string; unit: string } {
+  if (!Number.isFinite(w)) return { value: '0', unit: 'W' };
+  if (w >= 1000) return { value: (w / 1000).toFixed(2), unit: 'kW' };
+  return {
+    value: `${w >= 100 ? Math.round(w) : Math.round(w * 10) / 10}`,
+    unit: 'W',
+  };
+}
+
 export function formatWatt(w: number): string {
-  if (!Number.isFinite(w)) return '0 W';
-  if (w >= 1000) return `${(w / 1000).toFixed(2)} kW`;
-  return `${w >= 100 ? Math.round(w) : Math.round(w * 10) / 10} W`;
+  const parts = formatWattParts(w);
+  return `${parts.value} ${parts.unit}`;
 }
 
 export function formatKwh(kwh: number): string {

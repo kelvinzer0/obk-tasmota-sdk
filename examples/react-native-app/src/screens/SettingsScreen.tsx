@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import {
   Cloud,
@@ -17,6 +18,9 @@ import type { AppConfig, BrokerConfig } from '../types';
 import { buildBackupJson, parseImportedConfig } from '../storage';
 import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
 import { Button, Card, Chip, Input, Pill } from '../components/ui';
+import { Pager } from '../components/Pager';
+
+const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
 
 export function SettingsScreen({
   config,
@@ -41,6 +45,7 @@ export function SettingsScreen({
   onRestoreConfig: (config: AppConfig) => Promise<void>;
   onResetAll: () => Promise<void>;
 }) {
+  const insets = useSafeAreaInsets();
   const [houseName, setHouseName] = useState(config.houseName);
   const [mode, setMode] = useState<'local' | 'cloud'>(config.broker.mode);
   const [url, setUrl] = useState(config.broker.url);
@@ -189,260 +194,269 @@ export function SettingsScreen({
   };
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={styles.flex}>
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Saya</Text>
         <Text style={styles.pageSubtitle}>Pengaturan rumah, broker MQTT, dan berbagi akses</Text>
       </View>
 
-      <View style={styles.profileBlock}>
-        <View style={styles.iconWrap}>
-          <House size={21} color={colors.text} strokeWidth={2} />
+      <Pager
+        tabs={['Rumah', 'Broker', 'Bagikan', 'Backup']}
+        contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
+      >
+        <View>
+          <Text style={styles.sectionLabel}>RUMAH</Text>
+          <View style={styles.profileBlock}>
+            <View style={styles.iconWrap}>
+              <House size={21} color={colors.text} strokeWidth={2} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.profileLabel}>Nama rumah</Text>
+              <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
+              <View style={styles.inlineForm}>
+                <Input
+                  value={houseName}
+                  onChangeText={setHouseName}
+                  placeholder="Rumah Saya"
+                  maxLength={32}
+                  style={styles.flex}
+                />
+                <Button
+                  label="Simpan"
+                  tone="secondary"
+                  compact
+                  disabled={!houseName.trim() || houseName.trim() === config.houseName}
+                  onPress={saveHouseName}
+                />
+              </View>
+            </View>
+          </View>
         </View>
-        <View style={styles.flex}>
-          <Text style={styles.profileLabel}>Nama rumah</Text>
-          <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
-          <View style={styles.inlineForm}>
+
+        <View>
+          <Text style={styles.sectionLabel}>KONEKSI BROKER</Text>
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
+                <RadioTower size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>Broker MQTT</Text>
+                <Text style={styles.cardSub}>Lokal (LAN) atau cloud MQTT milikmu sendiri</Text>
+              </View>
+              <Pill label={statusLabel} tone={statusTone} />
+            </View>
+
+            <View style={styles.chipRow}>
+              <Chip
+                label="Lokal / LAN"
+                icon={<House size={14} color={colors.muted} strokeWidth={2} />}
+                active={mode === 'local'}
+                onPress={() => setMode('local')}
+              />
+              <Chip
+                label="Cloud MQTT"
+                icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
+                active={mode === 'cloud'}
+                onPress={() => setMode('cloud')}
+              />
+            </View>
+
+            <Text style={styles.label}>Alamat broker MQTT</Text>
             <Input
-              value={houseName}
-              onChangeText={setHouseName}
-              placeholder="Rumah Saya"
-              maxLength={32}
-              style={styles.flex}
+              value={url}
+              onChangeText={setUrl}
+              placeholder={mode === 'cloud' ? 'mqtts://broker.example.com:8883' : 'mqtt://192.168.1.10:1883'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              editable={status !== 'connecting'}
             />
-            <Button
-              label="Simpan"
-              tone="secondary"
-              compact
-              disabled={!houseName.trim() || houseName.trim() === config.houseName}
-              onPress={saveHouseName}
-            />
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.sectionLabel}>KONEKSI BROKER</Text>
-      <Card style={styles.card}>
-        <View style={styles.cardHead}>
-          <View style={styles.iconWrap}>
-            <RadioTower size={20} color={colors.text} strokeWidth={2} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Broker MQTT</Text>
-            <Text style={styles.cardSub}>Lokal (LAN) atau cloud MQTT milikmu sendiri</Text>
-          </View>
-          <Pill label={statusLabel} tone={statusTone} />
-        </View>
-
-        <View style={styles.chipRow}>
-          <Chip
-            label="Lokal / LAN"
-            icon={<House size={14} color={colors.muted} strokeWidth={2} />}
-            active={mode === 'local'}
-            onPress={() => setMode('local')}
-          />
-          <Chip
-            label="Cloud MQTT"
-            icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
-            active={mode === 'cloud'}
-            onPress={() => setMode('cloud')}
-          />
-        </View>
-
-        <Text style={styles.label}>Alamat broker MQTT</Text>
-        <Input
-          value={url}
-          onChangeText={setUrl}
-          placeholder={mode === 'cloud' ? 'mqtts://broker.example.com:8883' : 'mqtt://192.168.1.10:1883'}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          editable={status !== 'connecting'}
-        />
-        <Text style={styles.fieldHint}>
-          MQTT TCP langsung: mqtt://host:1883 • TLS: mqtts://host:8883 • WebSocket: ws://host:9001.
-          SDK ini butuh broker MQTT eksternal (Mosquitto/EMQX/Aedes), bukan broker bawaan.
-        </Text>
-
-        <Text style={styles.label}>Username MQTT (opsional)</Text>
-        <Input
-          value={username}
-          onChangeText={setUsername}
-          placeholder="Username broker"
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={status !== 'connecting'}
-        />
-        <Text style={styles.label}>Password MQTT (opsional)</Text>
-        <Input
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Password broker"
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry={!showPassword}
-          editable={status !== 'connecting'}
-        />
-        <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.showPass}>
-          {showPassword ? (
-            <EyeOff size={15} color={colors.silver} strokeWidth={2} />
-          ) : (
-            <Eye size={15} color={colors.silver} strokeWidth={2} />
-          )}
-          <Text style={styles.showPassText}>
-            {showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-          </Text>
-        </Pressable>
-
-        {brokerMessage ? (
-          <View style={[styles.messageBox, brokerMessageOk ? styles.messageOk : styles.messageErr]}>
-            <Text style={[styles.messageText, brokerMessageOk ? styles.messageTextOk : styles.messageTextErr]}>
-              {brokerMessage}
+            <Text style={styles.fieldHint}>
+              MQTT TCP langsung: mqtt://host:1883 • TLS: mqtts://host:8883 • WebSocket: ws://host:9001.
+              SDK ini butuh broker MQTT eksternal (Mosquitto/EMQX/Aedes), bukan broker bawaan.
             </Text>
-          </View>
-        ) : null}
-        {info && connected ? <Text style={styles.infoText}>{info}</Text> : null}
 
-        <View style={styles.buttonRow}>
-          <Button
-            label={connecting ? 'Menyambungkan...' : connected ? 'Sambung Ulang' : 'Sambungkan'}
-            tone="primary"
-            loading={connecting}
-            disabled={connecting}
-            onPress={() => void connectBroker()}
-            style={styles.flex}
-          />
-          {connected || status === 'connecting' ? (
+            <Text style={styles.label}>Username MQTT (opsional)</Text>
+            <Input
+              value={username}
+              onChangeText={setUsername}
+              placeholder="Username broker"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={status !== 'connecting'}
+            />
+            <Text style={styles.label}>Password MQTT (opsional)</Text>
+            <Input
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Password broker"
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry={!showPassword}
+              editable={status !== 'connecting'}
+            />
+            <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.showPass}>
+              {showPassword ? (
+                <EyeOff size={15} color={colors.silver} strokeWidth={2} />
+              ) : (
+                <Eye size={15} color={colors.silver} strokeWidth={2} />
+              )}
+              <Text style={styles.showPassText}>
+                {showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              </Text>
+            </Pressable>
+
+            {brokerMessage ? (
+              <View style={[styles.messageBox, brokerMessageOk ? styles.messageOk : styles.messageErr]}>
+                <Text style={[styles.messageText, brokerMessageOk ? styles.messageTextOk : styles.messageTextErr]}>
+                  {brokerMessage}
+                </Text>
+              </View>
+            ) : null}
+            {info && connected ? <Text style={styles.infoText}>{info}</Text> : null}
+
+            <View style={styles.buttonRow}>
+              <Button
+                label={connecting ? 'Menyambungkan...' : connected ? 'Sambung Ulang' : 'Sambungkan'}
+                tone="primary"
+                loading={connecting}
+                disabled={connecting}
+                onPress={() => void connectBroker()}
+                style={styles.flex}
+              />
+              {connected || status === 'connecting' ? (
+                <Button
+                  label="Putuskan"
+                  tone="danger"
+                  disabled={connecting}
+                  onPress={() => {
+                    onDisconnect();
+                    setBrokerMessage('Koneksi broker diputuskan.');
+                    setBrokerMessageOk(false);
+                  }}
+                  style={styles.flex}
+                />
+              ) : null}
+            </View>
+          </Card>
+        </View>
+
+        <View>
+          <Text style={styles.sectionLabel}>BERBAGI</Text>
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
+                <QrCode size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>Bagikan via QR Code</Text>
+                <Text style={styles.cardSub}>JSON lokal: perangkat + kredensial broker</Text>
+              </View>
+            </View>
+            <Text style={styles.bodyText}>
+              Tampilkan QR berisi konfigurasi rumah lokal (perangkat, skenario, dan kredensial broker).
+              Pindai QR di ponsel lain, lalu tempel JSON hasil pindaian di Backup &amp; Pulihkan untuk
+              berbagi akses tanpa login cloud.
+            </Text>
+            <View style={styles.qrNotice}>
+              <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
+              <Text style={styles.qrNoticeText}>{QR_WARNING}</Text>
+            </View>
             <Button
-              label="Putuskan"
+              label="Tampilkan QR Berbagi"
+              tone="primary"
+              icon={<QrCode size={17} color={colors.onSilver} strokeWidth={2.4} />}
+              onPress={onShowQr}
+              style={{ marginTop: spacing.md }}
+            />
+          </Card>
+        </View>
+
+        <View>
+          <Text style={styles.sectionLabel}>CADANGKAN</Text>
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
+                <Database size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>Backup & Pulihkan</Text>
+                <Text style={styles.cardSub}>Simpan pengaturan sebagai JSON lokal</Text>
+              </View>
+            </View>
+
+            <View style={styles.buttonRow}>
+              <Button
+                label={showExport ? 'Tutup JSON' : 'Lihat JSON Backup'}
+                tone="secondary"
+                compact
+                onPress={() => setShowExport((v) => !v)}
+              />
+              <Button label="Salin Backup" tone="secondary" compact onPress={() => void copyBackup()} />
+            </View>
+
+            {showExport ? (
+              <Input
+                value={buildBackupJson(config)}
+                editable={false}
+                multiline
+                style={styles.jsonBox}
+              />
+            ) : null}
+
+            <Text style={styles.label}>Tempel JSON backup untuk memulihkan</Text>
+            <Input
+              value={importText}
+              onChangeText={setImportText}
+              placeholder='{"version":1,"houseName":...}'
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.jsonInput}
+            />
+            <View style={styles.buttonRow}>
+              <Button label="Tempel Clipboard" tone="secondary" compact onPress={() => void pasteBackup()} />
+              <Button
+                label={busyRestore ? 'Memulihkan...' : 'Pulihkan Pengaturan'}
+                tone="primary"
+                compact
+                loading={busyRestore}
+                disabled={busyRestore || !importText.trim()}
+                onPress={restoreBackup}
+              />
+            </View>
+            {backupMessage ? (
+              <View style={[styles.messageBox, backupError ? styles.messageErr : styles.messageOk]}>
+                <Text style={[styles.messageText, backupError ? styles.messageTextErr : styles.messageTextOk]}>
+                  {backupMessage}
+                </Text>
+              </View>
+            ) : null}
+          </Card>
+
+          <View style={styles.dangerSection}>
+            <Text style={styles.dangerTitle}>Zona Berbahaya</Text>
+            <Text style={styles.dangerBody}>
+              Menghapus data lokal akan melepas semua perangkat dari aplikasi ini. Firmware perangkat
+              tidak diubah.
+            </Text>
+            <Button
+              label="Hapus Semua Data"
               tone="danger"
-              disabled={connecting}
-              onPress={() => {
-                onDisconnect();
-                setBrokerMessage('Koneksi broker diputuskan.');
-                setBrokerMessageOk(false);
-              }}
-              style={styles.flex}
+              icon={<Trash2 size={16} color={colors.dangerText} strokeWidth={2.1} />}
+              onPress={resetAll}
+              style={{ marginTop: spacing.md }}
             />
-          ) : null}
-        </View>
-      </Card>
+          </View>
 
-      <Text style={styles.sectionLabel}>BERBAGI & CADANGKAN</Text>
-      <Card style={styles.card}>
-        <View style={styles.cardHead}>
-          <View style={styles.iconWrap}>
-            <QrCode size={20} color={colors.text} strokeWidth={2} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Bagikan via QR Code</Text>
-            <Text style={styles.cardSub}>JSON lokal: perangkat + kredensial broker</Text>
-          </View>
-        </View>
-        <Text style={styles.bodyText}>
-          Tampilkan QR berisi konfigurasi rumah lokal (perangkat, skenario, dan kredensial broker).
-          Pindai QR di ponsel lain, lalu tempel JSON hasil pindaian di Backup &amp; Pulihkan untuk
-          berbagi akses tanpa login cloud.
-        </Text>
-        <View style={styles.qrNotice}>
-          <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
-          <Text style={styles.qrNoticeText}>
-            QR memuat kredensial broker MQTT. Konfirmasi ditampilkan lebih dulu sebelum QR dibuka.
+          <Text style={styles.footer}>
+            obk-tasmota-mqtt • Smart Home lokal-first{'\n'}
+            MQTT TCP langsung di APK (port 1883) • fallback WebSocket (port 9001)
           </Text>
         </View>
-        <Button
-          label="Tampilkan QR Berbagi"
-          tone="primary"
-          icon={<QrCode size={17} color={colors.onSilver} strokeWidth={2.4} />}
-          onPress={onShowQr}
-          style={{ marginTop: spacing.md }}
-        />
-
-        <View style={styles.divider} />
-
-        <View style={styles.cardHead}>
-          <View style={styles.iconWrap}>
-            <Database size={20} color={colors.text} strokeWidth={2} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Backup & Pulihkan</Text>
-            <Text style={styles.cardSub}>Simpan pengaturan sebagai JSON lokal</Text>
-          </View>
-        </View>
-
-        <View style={styles.buttonRow}>
-          <Button
-            label={showExport ? 'Tutup JSON' : 'Lihat JSON Backup'}
-            tone="secondary"
-            compact
-            onPress={() => setShowExport((v) => !v)}
-          />
-          <Button label="Salin Backup" tone="secondary" compact onPress={() => void copyBackup()} />
-        </View>
-
-        {showExport ? (
-          <Input
-            value={buildBackupJson(config)}
-            editable={false}
-            multiline
-            style={styles.jsonBox}
-          />
-        ) : null}
-
-        <Text style={styles.label}>Tempel JSON backup untuk memulihkan</Text>
-        <Input
-          value={importText}
-          onChangeText={setImportText}
-          placeholder='{"version":1,"houseName":...}'
-          multiline
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.jsonInput}
-        />
-        <View style={styles.buttonRow}>
-          <Button label="Tempel Clipboard" tone="secondary" compact onPress={() => void pasteBackup()} />
-          <Button
-            label={busyRestore ? 'Memulihkan...' : 'Pulihkan Pengaturan'}
-            tone="primary"
-            compact
-            loading={busyRestore}
-            disabled={busyRestore || !importText.trim()}
-            onPress={restoreBackup}
-          />
-        </View>
-        {backupMessage ? (
-          <View style={[styles.messageBox, backupError ? styles.messageErr : styles.messageOk]}>
-            <Text style={[styles.messageText, backupError ? styles.messageTextErr : styles.messageTextOk]}>
-              {backupMessage}
-            </Text>
-          </View>
-        ) : null}
-      </Card>
-
-      <View style={styles.dangerSection}>
-        <Text style={styles.dangerTitle}>Zona Berbahaya</Text>
-        <Text style={styles.dangerBody}>
-          Menghapus data lokal akan melepas semua perangkat dari aplikasi ini. Firmware perangkat
-          tidak diubah.
-        </Text>
-        <Button
-          label="Hapus Semua Data"
-          tone="danger"
-          icon={<Trash2 size={16} color={colors.dangerText} strokeWidth={2.1} />}
-          onPress={resetAll}
-          style={{ marginTop: spacing.md }}
-        />
-      </View>
-
-      <Text style={styles.footer}>
-        obk-tasmota-mqtt • Smart Home lokal-first{'\n'}
-        MQTT TCP langsung di APK (port 1883) • fallback WebSocket (port 9001)
-      </Text>
-    </ScrollView>
+      </Pager>
+    </View>
   );
 }
 
@@ -450,13 +464,10 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  content: {
+  header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-  },
-  header: {
-    marginBottom: spacing.lg,
+    paddingBottom: spacing.xs,
   },
   pageTitle: {
     color: colors.text,
@@ -621,11 +632,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     flex: 1,
     fontWeight: '600',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.xl,
   },
   jsonBox: {
     minHeight: 150,

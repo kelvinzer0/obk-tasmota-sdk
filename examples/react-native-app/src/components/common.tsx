@@ -56,6 +56,7 @@ export function FullScreenModal({
   footer,
   scroll = true,
   contentStyle,
+  footerStyle,
 }: {
   visible: boolean;
   title: string;
@@ -65,9 +66,10 @@ export function FullScreenModal({
   footer?: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  footerStyle?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
-  const bottomSafe = Math.max(insets.bottom, spacing.lg);
+  const bottomSafe = Math.max(insets.bottom + spacing.md, spacing.xl);
   return (
     <Modal
       visible={visible}
@@ -110,7 +112,9 @@ export function FullScreenModal({
             </View>
           )}
           {footer ? (
-            <View style={[styles.modalFooter, { paddingBottom: bottomSafe }]}>{footer}</View>
+            <View style={[styles.modalFooter, { paddingBottom: bottomSafe }, footerStyle]}>
+              {footer}
+            </View>
           ) : null}
         </KeyboardAvoidingView>
       </View>

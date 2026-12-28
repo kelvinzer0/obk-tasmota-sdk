@@ -573,9 +573,11 @@ export function useTasmotaDevices() {
         previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
           ? (previousSensors.ENERGY as Record<string, unknown>)
           : {};
+      // Data telemetry/SENSOR yang sudah masuk adalah sumber utama; Status 8 hanya
+      // mengisi field yang belum ada supaya nilai live (mis. watt) tidak tertimpa 0.
       entry.device.state.sensors = {
         ...previousSensors,
-        ENERGY: { ...previousEnergy, ...energy },
+        ENERGY: { ...energy, ...previousEnergy },
       };
       setDevices((prev) => ({
         ...prev,

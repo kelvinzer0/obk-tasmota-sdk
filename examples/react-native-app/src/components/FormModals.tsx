@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  type ScrollViewInstance,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import {
   Bell,
@@ -29,6 +38,7 @@ import { SCENE_ICON_KEYS, SceneGlyph } from '../icons';
 
 const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
 const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
+const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
 
 function ActionSelector({
   value,
@@ -66,6 +76,11 @@ export function SceneModal({
   onClose: () => void;
   onSave: (data: { name: string; emoji: string; actions: SceneAction[] }) => void;
 }) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const actionPageWidth = Math.max(220, width - spacing.lg * 2);
+  const actionPagerRef = useRef<ScrollViewInstance>(null);
+  const [actionPage, setActionPage] = useState(0);
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('⚡');
   const [actions, setActions] = useState<Record<string, SceneActionKind | undefined>>({});
@@ -79,7 +94,16 @@ export function SceneModal({
     for (const action of scene?.actions ?? []) next[action.deviceTopic] = action.action;
     setActions(next);
     setError(null);
+    setActionPage(0);
+    const id = setTimeout(() => {
+      actionPagerRef.current?.scrollTo({ x: 0, animated: false });
+    }, 0);
+    return () => clearTimeout(id);
   }, [visible, scene]);
+
+  useEffect(() => {
+    actionPagerRef.current?.scrollTo({ x: actionPage * actionPageWidth, animated: false });
+  }, [actionPageWidth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => {
     if (!name.trim()) {
@@ -108,6 +132,7 @@ export function SceneModal({
       subtitle="Tap-to-Run — jalankan banyak aksi dengan satu sentuhan"
       onClose={onClose}
       footer={<Button label="Simpan Skenario" tone="primary" onPress={save} />}
+      footerStyle={{ paddingBottom: insets.bottom + spacing.lg }}
     >
       <Text style={styles.fieldLabel}>Nama skenario</Text>
       <Input
@@ -117,7 +142,12 @@ export function SceneModal({
         maxLength={32}
       />
       <Text style={styles.fieldLabel}>Ikon</Text>
-      <View style={styles.iconGrid}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.iconRow}
+        style={styles.iconScroll}
+      >
         {SCENE_ICON_KEYS.map((item, index) => {
           const selected = emoji === item;
           return (
@@ -137,20 +167,50 @@ export function SceneModal({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
-      <Text style={styles.fieldLabel}>Aksi perangkat</Text>
-      {rows.map((row) => (
-        <View key={row.topic} style={styles.actionCard}>
-          <Text style={styles.actionTitle}>{row.label}</Text>
-          <Text style={styles.actionSub}>{row.sub}</Text>
-          <ActionSelector
-            value={actions[row.topic]}
-            allowNone
-            onChange={(value) => setActions((prev) => ({ ...prev, [row.topic]: value }))}
-          />
+      <View style={styles.actionHeaderRow}>
+        <Text style={styles.fieldLabel}>Aksi perangkat</Text>
+        {rows.length > 1 ? (
+          <Text style={styles.pagerCounter}>
+            {actionPage + 1} / {rows.length}
+          </Text>
+        ) : null}
+      </View>
+      <ScrollView
+        ref={actionPagerRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(event) => {
+          const next = Math.round(event.nativeEvent.contentOffset.x / actionPageWidth);
+          setActionPage(Math.max(0, Math.min(rows.length - 1, next)));
+        }}
+      >
+        {rows.map((row) => (
+          <View key={row.topic} style={{ width: actionPageWidth }}>
+            <View style={styles.actionCard}>
+              <Text style={styles.actionTitle}>{row.label}</Text>
+              <Text style={styles.actionSub}>{row.sub}</Text>
+              <ActionSelector
+                value={actions[row.topic]}
+                allowNone
+                onChange={(value) => setActions((prev) => ({ ...prev, [row.topic]: value }))}
+              />
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      {rows.length > 1 ? (
+        <View style={styles.pagerDots}>
+          {rows.map((row, index) => (
+            <View
+              key={row.topic}
+              style={[styles.pagerDot, index === actionPage && styles.pagerDotActive]}
+            />
+          ))}
         </View>
-      ))}
+      ) : null}
       {devices.length === 0 ? (
         <Text style={styles.hint}>
           Belum ada perangkat terpasang. Kamu bisa memakai opsi “Semua perangkat” dulu.
@@ -580,15 +640,11 @@ export function QrModal({
           <View style={styles.gateIconWrap}>
             <ShieldAlert size={34} color={colors.warn} strokeWidth={1.9} />
           </View>
-          <Text style={styles.gateTitle}>QR memuat kredensial broker</Text>
-          <Text style={styles.gateBody}>
-            Payload QR berisi konfigurasi rumah dan kredensial broker MQTT. Siapa pun yang
-            memindai QR ini dapat melihat username/password serta mengendalikan perangkatmu.
-          </Text>
+          <Text style={styles.gateTitle}>Peringatan QR</Text>
+          <Text style={styles.gateBody}>{QR_WARNING}</Text>
           <View style={styles.gateList}>
             <Text style={styles.gateListText}>• Username dan password broker MQTT</Text>
             <Text style={styles.gateListText}>• Daftar perangkat, skenario, jadwal, dan otomasi</Text>
-            <Text style={styles.gateListText}>• Bagikan hanya kepada orang yang kamu percaya</Text>
           </View>
           <View style={styles.gateActions}>
             <Button label="Batal" tone="secondary" onPress={onClose} style={styles.flex} />
@@ -604,9 +660,7 @@ export function QrModal({
         <>
           <View style={styles.qrWarning}>
             <TriangleAlert size={18} color={colors.warnText} strokeWidth={2.1} />
-            <Text style={styles.qrWarningText}>
-              QR ini memuat username/password broker. Bagikan hanya kepada orang yang dipercaya.
-            </Text>
+            <Text style={styles.qrWarningText}>{QR_WARNING}</Text>
           </View>
           <View style={styles.shareSummary}>
             <Text style={styles.shareHouse}>{config.houseName}</Text>
@@ -661,10 +715,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
-  iconGrid: {
+  iconScroll: {
+    marginHorizontal: -spacing.xs,
+  },
+  iconRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
+    paddingHorizontal: spacing.xs,
+    paddingRight: spacing.md,
   },
   iconOption: {
     width: 52,
@@ -679,6 +737,35 @@ const styles = StyleSheet.create({
   iconOptionActive: {
     backgroundColor: colors.surfaceHigher,
     borderColor: colors.silver,
+  },
+  actionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  pagerCounter: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+  },
+  pagerDots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: spacing.sm,
+  },
+  pagerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: colors.borderStrong,
+  },
+  pagerDotActive: {
+    width: 18,
+    backgroundColor: colors.silver,
   },
   actionCard: {
     backgroundColor: colors.surface,
