@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import {
+  CircleHelp,
   Cloud,
   Database,
   Eye,
@@ -52,6 +53,7 @@ export function SettingsScreen({
   const [username, setUsername] = useState(config.broker.username);
   const [password, setPassword] = useState(config.broker.password);
   const [showPassword, setShowPassword] = useState(false);
+  const [showBrokerHelp, setShowBrokerHelp] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [brokerMessage, setBrokerMessage] = useState<string | null>(null);
   const [brokerMessageOk, setBrokerMessageOk] = useState(false);
@@ -197,7 +199,6 @@ export function SettingsScreen({
     <View style={styles.flex}>
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Saya</Text>
-        <Text style={styles.pageSubtitle}>Pengaturan rumah, broker MQTT, dan berbagi akses</Text>
       </View>
 
       <Pager
@@ -205,36 +206,35 @@ export function SettingsScreen({
         contentStyle={{ paddingBottom: Math.max(spacing.xxxl, insets.bottom + spacing.xl) }}
       >
         <View>
-          <Text style={styles.sectionLabel}>RUMAH</Text>
-          <View style={styles.profileBlock}>
-            <View style={styles.iconWrap}>
-              <House size={21} color={colors.text} strokeWidth={2} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.profileLabel}>Nama rumah</Text>
-              <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
-              <View style={styles.inlineForm}>
-                <Input
-                  value={houseName}
-                  onChangeText={setHouseName}
-                  placeholder="Rumah Saya"
-                  maxLength={32}
-                  style={styles.flex}
-                />
-                <Button
-                  label="Simpan"
-                  tone="secondary"
-                  compact
-                  disabled={!houseName.trim() || houseName.trim() === config.houseName}
-                  onPress={saveHouseName}
-                />
+          <Card style={styles.card}>
+            <View style={styles.profileBlock}>
+              <View style={styles.iconWrap}>
+                <House size={21} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.profileLabel}>Nama rumah</Text>
+                <Text style={styles.profileHint}>Tampil di Beranda dan QR berbagi</Text>
+                <View style={styles.inlineForm}>
+                  <Input
+                    value={houseName}
+                    onChangeText={setHouseName}
+                    placeholder="Rumah Saya"
+                    maxLength={32}
+                    style={styles.flex}
+                  />
+                  <Button
+                    label="Simpan"
+                    tone="primary"
+                    disabled={!houseName.trim() || houseName.trim() === config.houseName}
+                    onPress={saveHouseName}
+                  />
+                </View>
               </View>
             </View>
-          </View>
+          </Card>
         </View>
 
         <View>
-          <Text style={styles.sectionLabel}>KONEKSI BROKER</Text>
           <Card style={styles.card}>
             <View style={styles.cardHead}>
               <View style={styles.iconWrap}>
@@ -242,7 +242,7 @@ export function SettingsScreen({
               </View>
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>Broker MQTT</Text>
-                <Text style={styles.cardSub}>Lokal (LAN) atau cloud MQTT milikmu sendiri</Text>
+                <Text style={styles.cardSub}>Lokal (LAN) atau cloud MQTT milik Anda sendiri</Text>
               </View>
               <Pill label={statusLabel} tone={statusTone} />
             </View>
@@ -262,20 +262,42 @@ export function SettingsScreen({
               />
             </View>
 
-            <Text style={styles.label}>Alamat broker MQTT</Text>
+            <View style={styles.fieldLabelRow}>
+              <Text style={[styles.label, styles.labelInline]}>Alamat broker MQTT</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Contoh alamat broker MQTT"
+                accessibilityState={{ expanded: showBrokerHelp }}
+                onPress={() => setShowBrokerHelp((value) => !value)}
+                style={({ pressed }) => [styles.helpButton, pressed && { opacity: 0.7 }]}
+              >
+                <CircleHelp
+                  size={19}
+                  color={showBrokerHelp ? colors.text : colors.muted}
+                  strokeWidth={2}
+                />
+              </Pressable>
+            </View>
             <Input
               value={url}
               onChangeText={setUrl}
-              placeholder={mode === 'cloud' ? 'mqtts://broker.example.com:8883' : 'mqtt://192.168.1.10:1883'}
+              placeholder="Alamat broker MQTT"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
               editable={status !== 'connecting'}
             />
             <Text style={styles.fieldHint}>
-              MQTT TCP langsung: mqtt://host:1883 • TLS: mqtts://host:8883 • WebSocket: ws://host:9001.
-              SDK ini butuh broker MQTT eksternal (Mosquitto/EMQX/Aedes), bukan broker bawaan.
+              Perlu broker MQTT terpisah, misalnya Mosquitto.
             </Text>
+            {showBrokerHelp ? (
+              <View style={styles.helpBox}>
+                <Text style={styles.helpTitle}>Contoh alamat broker</Text>
+                <Text style={styles.helpText}>MQTT TCP: mqtt://host:1883</Text>
+                <Text style={styles.helpText}>TLS: mqtts://host:8883</Text>
+                <Text style={styles.helpText}>WebSocket: ws://host:9001</Text>
+              </View>
+            ) : null}
 
             <Text style={styles.label}>Username MQTT (opsional)</Text>
             <Input
@@ -296,7 +318,12 @@ export function SettingsScreen({
               secureTextEntry={!showPassword}
               editable={status !== 'connecting'}
             />
-            <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.showPass}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showPassword }}
+              onPress={() => setShowPassword((v) => !v)}
+              style={({ pressed }) => [styles.showPass, pressed && { opacity: 0.7 }]}
+            >
               {showPassword ? (
                 <EyeOff size={15} color={colors.silver} strokeWidth={2} />
               ) : (
@@ -343,7 +370,6 @@ export function SettingsScreen({
         </View>
 
         <View>
-          <Text style={styles.sectionLabel}>BERBAGI</Text>
           <Card style={styles.card}>
             <View style={styles.cardHead}>
               <View style={styles.iconWrap}>
@@ -374,7 +400,6 @@ export function SettingsScreen({
         </View>
 
         <View>
-          <Text style={styles.sectionLabel}>CADANGKAN</Text>
           <Card style={styles.card}>
             <View style={styles.cardHead}>
               <View style={styles.iconWrap}>
@@ -467,53 +492,41 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 27,
-    fontWeight: '800',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.5,
-  },
-  pageSubtitle: {
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
   },
   profileBlock: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
-    marginBottom: spacing.xl,
   },
   profileLabel: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   profileHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   inlineForm: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  sectionLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    marginBottom: spacing.sm,
-    marginLeft: 2,
+    marginTop: spacing.md,
   },
   card: {
-    padding: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.lg,
   },
   cardHead: {
@@ -535,44 +548,90 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    lineHeight: 22,
+    fontWeight: '600',
   },
   cardSub: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginBottom: 2,
+    marginBottom: spacing.xxs,
   },
   label: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.lg,
-    marginBottom: 7,
+    marginBottom: spacing.sm,
+  },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xxs,
+  },
+  labelInline: {
+    marginTop: 0,
+    marginBottom: 0,
+    flex: 1,
+  },
+  helpButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fieldHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
+  },
+  helpBox: {
+    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.input,
+    padding: spacing.md,
+    gap: spacing.xxs,
+    marginTop: spacing.sm,
+  },
+  helpTitle: {
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+  },
+  helpText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
   },
   showPass: {
     alignSelf: 'flex-start',
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: spacing.sm,
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
   },
   showPassText: {
     color: colors.silver,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   messageBox: {
     borderRadius: radii.input,
@@ -589,8 +648,9 @@ const styles = StyleSheet.create({
     borderColor: colors.dangerBorder,
   },
   messageText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
   },
   messageTextOk: {
     color: colors.successText,
@@ -601,7 +661,8 @@ const styles = StyleSheet.create({
   infoText: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
   },
   buttonRow: {
@@ -612,8 +673,9 @@ const styles = StyleSheet.create({
   },
   bodyText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
   },
   qrNotice: {
     flexDirection: 'row',
@@ -629,9 +691,9 @@ const styles = StyleSheet.create({
   qrNoticeText: {
     color: colors.warnText,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
     flex: 1,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   jsonBox: {
     minHeight: 150,
@@ -650,19 +712,22 @@ const styles = StyleSheet.create({
   },
   dangerTitle: {
     color: colors.dangerText,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   dangerBody: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
     marginTop: spacing.xs,
   },
   footer: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: spacing.sm,
     marginBottom: spacing.sm,

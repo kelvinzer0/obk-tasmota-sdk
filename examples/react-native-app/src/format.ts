@@ -17,7 +17,7 @@ export function nameForTopic(devices: PairedDevice[], topic: string): string {
 export function actionLabel(action: SceneActionKind): string {
   if (action === 'ON') return 'Nyalakan';
   if (action === 'OFF') return 'Matikan';
-  return 'Balik status';
+  return 'Balikkan status';
 }
 
 export function actionShort(action: SceneActionKind): string {

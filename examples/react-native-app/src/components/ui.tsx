@@ -82,6 +82,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
+      hitSlop={compact ? { top: 5, bottom: 5 } : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -112,6 +113,9 @@ export function Button({
           <Text
             style={[styles.buttonText, compact && styles.buttonTextCompact, { color: palette.fg }]}
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.35}
           >
             {label}
           </Text>
@@ -149,6 +153,7 @@ export function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(active) }}
+      hitSlop={{ top: 5, bottom: 5 }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
@@ -158,7 +163,13 @@ export function Chip({
       ]}
     >
       {icon ? <View style={styles.chipIcon}>{icon}</View> : null}
-      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+      <Text
+        style={[styles.chipText, active && styles.chipTextActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        maxFontSizeMultiplier={1.35}
+      >
         {label}
       </Text>
     </Pressable>
@@ -179,6 +190,7 @@ export function ToggleSwitch({
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
       onPress={() => onValueChange(!value)}
       style={[
         styles.track,
@@ -228,12 +240,13 @@ const styles = StyleSheet.create({
   },
   pill: {
     borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
   pillText: {
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '600',
     letterSpacing: 0.2,
   },
   button: {
@@ -243,8 +256,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.button,
     borderWidth: 1,
     minHeight: 48,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     overflow: 'hidden',
   },
   buttonGradient: {
@@ -252,11 +265,11 @@ const styles = StyleSheet.create({
   },
   buttonCompact: {
     minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   buttonIcon: {
-    marginRight: 7,
+    marginRight: spacing.sm,
   },
   pressed: {
     opacity: 0.72,
@@ -266,11 +279,14 @@ const styles = StyleSheet.create({
     opacity: 0.42,
   },
   buttonText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   buttonTextCompact: {
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 20,
   },
   input: {
     backgroundColor: colors.inputBg,
@@ -278,20 +294,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.input,
     color: colors.text,
-    fontSize: 15,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    fontSize: 16,
+    lineHeight: 22,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     minHeight: 48,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     backgroundColor: colors.surfaceAlt,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 999,
     overflow: 'hidden',
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.lg,
     paddingVertical: 9,
   },
   chipActive: {
@@ -299,12 +317,14 @@ const styles = StyleSheet.create({
     borderColor: colors.silver,
   },
   chipIcon: {
-    marginRight: 6,
+    marginRight: spacing.xxs,
   },
   chipText: {
     color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   chipTextActive: {
     color: colors.text,
@@ -337,7 +357,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: spacing.xs,
   },
   stepperLabel: {
     color: colors.text,
@@ -347,11 +367,11 @@ const styles = StyleSheet.create({
   stepperControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
   },
   stepperButton: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
@@ -362,13 +382,16 @@ const styles = StyleSheet.create({
   stepperButtonText: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '600',
   },
   stepperValue: {
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
     minWidth: 24,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
 });

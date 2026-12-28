@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { RadioTower } from 'lucide-react-native';
-import { colors, radii } from '../theme';
+import { colors, radii, spacing } from '../theme';
 
 export function Radar({
   active = true,
@@ -197,9 +197,10 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.muted,
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 14,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    marginTop: spacing.lg,
     textAlign: 'center',
   },
 });

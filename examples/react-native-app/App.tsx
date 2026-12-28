@@ -31,12 +31,13 @@ import {
   QrModal,
   SceneModal,
   ScheduleModal,
+  TimerModal,
 } from './src/components/FormModals';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DetailScreen } from './src/screens/DetailScreen';
 import { AutomationScreen } from './src/screens/AutomationScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
-import { colors, radii, shadows } from './src/theme';
+import { colors, radii, shadows, spacing } from './src/theme';
 
 const seed = {
   brokerUrl: defaultBrokerUrl,
@@ -74,6 +75,7 @@ function AppShell() {
     rule: AutomationRule | null;
   }>({ visible: false, rule: null });
   const [qrOpen, setQrOpen] = useState(false);
+  const [timerModalOpen, setTimerModalOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string; tone: ToastTone } | null>(null);
 
   const {
@@ -776,6 +778,7 @@ function AppShell() {
     setSceneModal({ visible: false, scene: null });
     setScheduleModal({ visible: false });
     setAutomationModal({ visible: false, rule: null });
+    setTimerModalOpen(false);
     showToast('Semua data lokal dihapus', 'info');
     if (fresh.broker.url.trim()) {
       void connect(fresh.broker.url, fresh.broker.username, fresh.broker.password);
@@ -800,7 +803,7 @@ function AppShell() {
           <View style={styles.loading}>
             <House size={46} color={colors.silver} strokeWidth={1.6} />
             <ActivityIndicator color={colors.silver} size="large" />
-            <Text style={styles.loadingText}>Menyiapkan rumahmu...</Text>
+            <Text style={styles.loadingText}>Menyiapkan rumah Anda...</Text>
           </View>
         ) : detailMeta && detailTopic ? (
           <DetailScreen
@@ -857,6 +860,7 @@ function AppShell() {
                   }
                   onDeleteAutomation={deleteAutomation}
                   onToggleAutomation={toggleAutomation}
+                  onAddTimer={() => setTimerModalOpen(true)}
                   onCancelTimer={cancelTimer}
                 />
               ) : (
@@ -968,6 +972,16 @@ function AppShell() {
           onSave={saveAutomation}
         />
 
+        <TimerModal
+          visible={timerModalOpen}
+          devices={config.devices}
+          onClose={() => setTimerModalOpen(false)}
+          onSave={(data) => {
+            startTimer(data.deviceTopic, data.action, data.minutes);
+            setTimerModalOpen(false);
+          }}
+        />
+
         <QrModal visible={qrOpen} config={config} onClose={() => setQrOpen(false)} />
       </View>
     </View>
@@ -995,7 +1009,8 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.muted,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
+    fontWeight: '400',
   },
   toast: {
     position: 'absolute',
@@ -1003,8 +1018,8 @@ const styles = StyleSheet.create({
     right: 16,
     borderRadius: radii.input,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     zIndex: 999,
     ...shadows.floating,
     elevation: 20,
@@ -1026,8 +1041,8 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
   },
   toastText: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
 });

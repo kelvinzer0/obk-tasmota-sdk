@@ -32,6 +32,7 @@ export function AutomationScreen({
   onEditAutomation,
   onDeleteAutomation,
   onToggleAutomation,
+  onAddTimer,
   onCancelTimer,
 }: {
   config: AppConfig;
@@ -47,6 +48,7 @@ export function AutomationScreen({
   onEditAutomation: (rule: AutomationRule) => void;
   onDeleteAutomation: (rule: AutomationRule) => void;
   onToggleAutomation: (id: string) => void;
+  onAddTimer: () => void;
   onCancelTimer: (id: string) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -126,7 +128,7 @@ export function AutomationScreen({
               <Text style={styles.sectionSub}>Tap-to-Run untuk banyak perangkat sekaligus</Text>
             </View>
             <Button
-              label="Skenario"
+              label="Tambah"
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -145,16 +147,18 @@ export function AutomationScreen({
                     <SceneGlyph emoji={scene.emoji} size={21} color={colors.text} />
                   </View>
                   <View style={styles.flex}>
-                    <Text style={styles.itemTitle}>{scene.name}</Text>
+                    <Text style={styles.itemTitle} numberOfLines={1}>
+                      {scene.name}
+                    </Text>
                     <Text style={styles.itemSub} numberOfLines={2}>
                       {describeScene(scene, config.devices)}
                     </Text>
                   </View>
                   <Button
                     label="Jalankan"
-                    tone="primary"
+                    tone="secondary"
                     compact
-                    icon={<Play size={13} color={colors.onSilver} strokeWidth={2.5} />}
+                    icon={<Play size={13} color={colors.text} strokeWidth={2.5} />}
                     onPress={() => onRunScene(scene)}
                   />
                 </View>
@@ -192,7 +196,7 @@ export function AutomationScreen({
               </Text>
             </View>
             <Button
-              label="Jadwal"
+              label="Tambah"
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -217,11 +221,19 @@ export function AutomationScreen({
               <Text style={styles.sectionTitle}>Timer Aktif</Text>
               <Text style={styles.sectionSub}>Hitung mundur berjalan di aplikasi</Text>
             </View>
+            <Button
+              label="Tambah"
+              tone="secondary"
+              compact
+              icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
+              disabled={config.devices.length === 0}
+              onPress={onAddTimer}
+            />
           </View>
           {activeTimers.length === 0 ? (
             <Card>
               <Text style={styles.emptyText}>
-                Tidak ada timer berjalan. Buka detail perangkat lalu atur Timer Hitung Mundur.
+                Tidak ada timer berjalan. Tekan Tambah untuk memilih perangkat dan durasi.
               </Text>
             </Card>
           ) : (
@@ -234,7 +246,7 @@ export function AutomationScreen({
                       <Timer size={20} color={colors.warnText} strokeWidth={2} />
                     </View>
                     <View style={styles.flex}>
-                      <Text style={styles.itemTitle}>
+                      <Text style={styles.itemTitle} numberOfLines={1}>
                         {nameForTopic(config.devices, timer.deviceTopic)}
                       </Text>
                       <Text style={styles.itemSub}>
@@ -266,7 +278,7 @@ export function AutomationScreen({
               <Text style={styles.sectionSub}>Otomasi cerdas berdasarkan waktu, matahari, daya, atau status</Text>
             </View>
             <Button
-              label="Otomasi"
+              label="Tambah"
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -290,7 +302,9 @@ export function AutomationScreen({
                       <Zap size={20} color={colors.text} strokeWidth={2.1} />
                     </View>
                     <View style={styles.flex}>
-                      <Text style={styles.itemTitle}>{rule.name}</Text>
+                      <Text style={styles.itemTitle} numberOfLines={1}>
+                        {rule.name}
+                      </Text>
                       <Text style={styles.itemSub}>{describeAutomation(rule, config.devices)}</Text>
                     </View>
                     <ToggleSwitch
@@ -335,19 +349,21 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 27,
-    fontWeight: '800',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
   pageSubtitle: {
     color: colors.muted,
     fontSize: 14,
     lineHeight: 20,
-    marginTop: 4,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   sectionHead: {
     flexDirection: 'row',
@@ -358,13 +374,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '600',
   },
   sectionSub: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   itemCard: {
     padding: spacing.lg,
@@ -382,19 +400,22 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   itemSub: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   emptyText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
   },
   sceneIconWrap: {
     width: 44,
@@ -424,14 +445,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radii.input,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.md,
   },
   timeBox: {
-    width: 58,
+    width: 56,
     alignItems: 'center',
     borderRightWidth: 1,
     borderRightColor: colors.border,
@@ -439,24 +460,27 @@ const styles = StyleSheet.create({
   },
   timeText: {
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   actionSmall: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
-    marginTop: 6,
+    gap: spacing.xxs,
+    marginTop: spacing.sm,
   },
   scheduleDelete: {
-    width: 34,
-    height: 34,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.dangerBg,
     borderWidth: 1,
@@ -469,10 +493,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radii.input,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.md,
   },
   timerClockWrap: {
@@ -489,6 +513,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 12,
     lineHeight: 16,
-    marginTop: 3,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
 });

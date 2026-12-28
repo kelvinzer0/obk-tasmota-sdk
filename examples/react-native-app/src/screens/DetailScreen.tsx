@@ -342,7 +342,7 @@ export function DetailScreen({
             <Text style={styles.title} numberOfLines={1}>
               {meta.name}
             </Text>
-            <Text style={styles.subtitle}>
+            <Text style={styles.subtitle} numberOfLines={1}>
               {meta.room} • {meta.topic}
             </Text>
           </View>
@@ -359,8 +359,8 @@ export function DetailScreen({
           </View>
         </View>
 
-        <View style={styles.hero}>
-          <View style={styles.powerArea}>
+        <View style={[styles.hero, offline && styles.heroOffline]}>
+          <View style={styles.heroRow}>
             <Pressable
               onPress={updateChannelPower}
               disabled={offline || pending}
@@ -387,38 +387,40 @@ export function DetailScreen({
                   <ActivityIndicator color={isOn && !offline ? colors.onSilver : colors.silver} size="small" />
                 ) : (
                   <Power
-                    size={38}
+                    size={28}
                     color={isOn && !offline ? colors.onSilver : colors.muted}
-                    strokeWidth={1.8}
+                    strokeWidth={2}
                   />
                 )}
               </View>
             </Pressable>
-            <Text style={[styles.powerState, isOn && !offline && styles.powerStateOn]}>
-              {offline ? 'Perangkat Offline' : pending ? 'Menyinkronkan...' : isOn ? 'Nyala' : 'Mati'}
-            </Text>
-            <Text style={styles.powerHint}>
-              {pending
-                ? 'Menunggu konfirmasi perangkat (maks. 3 detik)'
-                : offline
-                  ? 'Periksa daya listrik & koneksi Wi-Fi perangkat'
-                  : 'Ketuk tombol untuk menyalakan atau mematikan'}
-            </Text>
-            {channels.length > 1 ? (
-              <View style={styles.channelRow}>
-                {channels.map((item) => (
-                  <Chip
-                    key={item}
-                    label={`Channel ${item}`}
-                    active={channel === item}
-                    onPress={() => {
-                      void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
-                      setChannel(item);
-                    }}
-                  />
-                ))}
-              </View>
-            ) : null}
+            <View style={styles.powerInfo}>
+              <Text style={[styles.powerState, isOn && !offline && styles.powerStateOn]}>
+                {offline ? 'Perangkat Offline' : pending ? 'Menyinkronkan...' : isOn ? 'Nyala' : 'Mati'}
+              </Text>
+              <Text style={styles.powerHint}>
+                {pending
+                  ? 'Menunggu konfirmasi perangkat (maks. 3 detik)'
+                  : offline
+                    ? 'Periksa daya listrik & koneksi Wi-Fi perangkat'
+                    : 'Ketuk tombol untuk menyalakan atau mematikan'}
+              </Text>
+              {channels.length > 1 ? (
+                <View style={styles.channelRow}>
+                  {channels.map((item) => (
+                    <Chip
+                      key={item}
+                      label={`Channel ${item}`}
+                      active={channel === item}
+                      onPress={() => {
+                        void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
+                        setChannel(item);
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </View>
           </View>
         </View>
       </View>
@@ -429,8 +431,7 @@ export function DetailScreen({
       >
         <View>
           <Card>
-            <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Smart Plug Monitor</Text>
+            <View style={styles.monitorHead}>
               <Pill
                 label={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'Live' : 'Tanpa meteran'}
                 tone={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'success' : 'neutral'}
@@ -473,6 +474,7 @@ export function DetailScreen({
               <View style={styles.chartToggle}>
                 <Pressable
                   onPress={() => setChartMode('daily')}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   style={[styles.chartToggleBtn, chartMode === 'daily' && styles.chartToggleActive]}
                 >
                   <Text style={[styles.chartToggleText, chartMode === 'daily' && styles.chartToggleTextActive]}>
@@ -481,6 +483,7 @@ export function DetailScreen({
                 </Pressable>
                 <Pressable
                   onPress={() => setChartMode('monthly')}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   style={[styles.chartToggleBtn, chartMode === 'monthly' && styles.chartToggleActive]}
                 >
                   <Text style={[styles.chartToggleText, chartMode === 'monthly' && styles.chartToggleTextActive]}>
@@ -574,7 +577,7 @@ export function DetailScreen({
               label={`Mulai Timer ${timerAction === 'ON' ? 'Nyala' : 'Mati'}`}
               tone="primary"
               onPress={startTimer}
-              style={{ marginTop: 10 }}
+              style={{ marginTop: spacing.md }}
             />
           </Card>
         </View>
@@ -704,7 +707,7 @@ export function DetailScreen({
               tone="secondary"
               compact
               onPress={() => void saveCalibration()}
-              style={{ marginTop: 10, alignSelf: 'flex-start' }}
+              style={{ marginTop: spacing.md, alignSelf: 'flex-start' }}
             />
             {calMessage ? <Text style={styles.advHint}>{calMessage}</Text> : null}
 
@@ -733,7 +736,7 @@ export function DetailScreen({
               tone="secondary"
               compact
               onPress={saveNameRoom}
-              style={{ marginTop: 8, alignSelf: 'flex-start' }}
+              style={{ marginTop: spacing.sm, alignSelf: 'flex-start' }}
             />
 
             <View style={styles.divider} />
@@ -778,18 +781,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   top: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
   backButton: {
-    width: 42,
-    height: 42,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -799,22 +802,25 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 21,
-    fontWeight: '800',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
   subtitle: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: spacing.xxs,
     borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
     borderWidth: 1,
   },
   statusPillOnline: {
@@ -838,24 +844,34 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 12,
-    fontWeight: '800',
+    lineHeight: 16,
+    fontWeight: '600',
   },
   hero: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.lg,
+    padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadows.card,
   },
-  powerArea: {
+  heroOffline: {
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.surface,
+  },
+  heroRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.lg,
+  },
+  powerInfo: {
+    flex: 1,
+    alignItems: 'flex-start',
   },
   powerHalo: {
-    width: 132,
-    height: 132,
+    width: 88,
+    height: 88,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -868,8 +884,8 @@ const styles = StyleSheet.create({
     borderColor: colors.silverBorder,
   },
   powerCircle: {
-    width: 96,
-    height: 96,
+    width: 64,
+    height: 64,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 2,
@@ -890,9 +906,9 @@ const styles = StyleSheet.create({
   },
   powerState: {
     color: colors.muted,
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: spacing.md,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
   },
   powerStateOn: {
     color: colors.text,
@@ -900,16 +916,20 @@ const styles = StyleSheet.create({
   powerHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   channelRow: {
     flexDirection: 'row',
     gap: spacing.sm,
     marginTop: spacing.sm,
     flexWrap: 'wrap',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+  },
+  monitorHead: {
+    alignItems: 'flex-end',
+    marginBottom: spacing.md,
   },
   cardHead: {
     flexDirection: 'row',
@@ -927,7 +947,8 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    lineHeight: 22,
+    fontWeight: '600',
   },
   metricGrid: {
     flexDirection: 'row',
@@ -948,20 +969,24 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     color: colors.text,
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
     marginTop: spacing.xs,
+    fontVariant: ['tabular-nums'],
   },
   metricUnit: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   metricLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   chartHead: {
     flexDirection: 'row',
@@ -971,14 +996,17 @@ const styles = StyleSheet.create({
   },
   chartTitle: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   chartSub: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
+    fontVariant: ['tabular-nums'],
   },
   chartToggle: {
     flexDirection: 'row',
@@ -986,12 +1014,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 3,
+    padding: spacing.xxs,
   },
   chartToggleBtn: {
     borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   chartToggleActive: {
     backgroundColor: colors.surfaceHigher,
@@ -999,7 +1027,8 @@ const styles = StyleSheet.create({
   chartToggleText: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '800',
+    lineHeight: 16,
+    fontWeight: '600',
   },
   chartToggleTextActive: {
     color: colors.text,
@@ -1009,8 +1038,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     marginTop: spacing.md,
-    height: 146,
-    gap: 6,
+    minHeight: 146,
+    gap: spacing.sm,
   },
   barColumn: {
     flex: 1,
@@ -1041,25 +1070,30 @@ const styles = StyleSheet.create({
   barValue: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
+    fontVariant: ['tabular-nums'],
   },
   barLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
-    marginTop: 1,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: 0,
   },
   chartHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.md,
   },
   bodyText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
   },
   timerActive: {
     flexDirection: 'row',
@@ -1074,14 +1108,18 @@ const styles = StyleSheet.create({
   },
   timerCountdown: {
     color: colors.silver,
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
     letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
   },
   timerSub: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   chipRow: {
     flexDirection: 'row',
@@ -1104,16 +1142,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   timerInput: {
-    width: 86,
+    width: 80,
   },
   timerActionRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
     flex: 1,
   },
   errorText: {
     color: colors.dangerText,
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
   },
   scheduleRow: {
@@ -1137,29 +1177,32 @@ const styles = StyleSheet.create({
   scheduleTime: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    lineHeight: 22,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   scheduleAction: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   scheduleDesc: {
     color: colors.text,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
   },
   pillRow: {
     flexDirection: 'row',
-    gap: 5,
-    marginTop: 5,
+    gap: spacing.xxs,
+    marginTop: spacing.xxs,
     flexWrap: 'wrap',
   },
   deleteButton: {
-    width: 34,
-    height: 34,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.dangerBg,
     borderWidth: 1,
@@ -1172,14 +1215,16 @@ const styles = StyleSheet.create({
   },
   advLabel: {
     color: colors.text,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
     marginBottom: spacing.xs,
   },
   advHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.xs,
   },
   divider: {
@@ -1195,7 +1240,8 @@ const styles = StyleSheet.create({
   miniLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginBottom: spacing.xs,
   },
   infoRow: {
@@ -1210,12 +1256,14 @@ const styles = StyleSheet.create({
   infoLabel: {
     color: colors.muted,
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
   },
   infoValue: {
     color: colors.text,
     fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontWeight: '400',
     flex: 1,
     textAlign: 'right',
   },

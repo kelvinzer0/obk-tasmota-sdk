@@ -43,7 +43,7 @@ export const radii = {
   sm: 12,
   md: 16,
   lg: 24,
-  xl: 28,
+  xl: 24,
   card: 24,
   input: 16,
   button: 999,
@@ -52,11 +52,11 @@ export const radii = {
 
 export const spacing = {
   xxs: 4,
-  xs: 6,
+  xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 20,
+  xl: 24,
   xxl: 24,
   xxxl: 32,
 };

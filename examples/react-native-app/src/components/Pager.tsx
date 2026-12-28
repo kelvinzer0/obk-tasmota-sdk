@@ -1,7 +1,9 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -11,8 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { spacing } from '../theme';
-import { Chip } from './ui';
+import { colors, radii, spacing } from '../theme';
 
 export function Pager({
   tabs,
@@ -58,22 +59,34 @@ export function Pager({
 
   return (
     <View style={styles.root} onLayout={onLayout}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabBarScroll}
-        contentContainerStyle={[styles.tabBar, { paddingHorizontal }]}
+      <View
+        accessibilityRole="tablist"
+        style={[styles.segmented, { marginHorizontal: paddingHorizontal }]}
       >
-        {tabs.map((tab, index) => (
-          <Chip
-            key={tab}
-            label={tab}
-            active={index === page}
-            onPress={() => go(index)}
-            style={styles.tabChip}
-          />
-        ))}
-      </ScrollView>
+        {tabs.map((tab, index) => {
+          const active = index === page;
+          return (
+            <Pressable
+              key={tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => go(index)}
+              style={styles.segment}
+            >
+              {active ? <View pointerEvents="none" style={styles.segmentActive} /> : null}
+              <Text
+                style={[styles.segmentText, active && styles.segmentTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                maxFontSizeMultiplier={1.25}
+              >
+                {tab}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <ScrollView
         ref={ref}
         horizontal
@@ -111,19 +124,43 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  tabBarScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
+  segmented: {
+    flexDirection: 'row',
+    height: 48,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+    marginBottom: spacing.md,
   },
-  tabBar: {
-    flexGrow: 1,
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-    paddingBottom: spacing.md,
-    paddingTop: 2,
+  segment: {
+    flex: 1,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
   },
-  tabChip: {
-    paddingHorizontal: 11,
+  segmentActive: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 2,
+    right: 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceHigher,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  segmentText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  segmentTextActive: {
+    color: colors.text,
   },
   page: {
     paddingTop: spacing.xs,

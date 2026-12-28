@@ -47,7 +47,15 @@ export function TabBar({
                   </View>
                 ) : null}
               </View>
-              <Text style={[styles.label, selected && styles.labelActive]}>{label}</Text>
+              <Text
+                style={[styles.label, selected && styles.labelActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={1.3}
+              >
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -74,10 +82,11 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    gap: 4,
+    paddingVertical: spacing.sm,
+    gap: spacing.xxs,
   },
   iconWrap: {
     width: 48,
@@ -97,10 +106,12 @@ const styles = StyleSheet.create({
   label: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   labelActive: {
     color: colors.text,
+    fontWeight: '600',
   },
   badge: {
     position: 'absolute',
@@ -112,11 +123,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.silver,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing.xxs,
   },
   badgeText: {
     color: colors.onSilver,
     fontSize: 12,
-    fontWeight: '800',
+    lineHeight: 16,
+    fontWeight: '600',
   },
 });

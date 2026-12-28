@@ -60,16 +60,6 @@ export function DeviceCard({
         pressed && styles.pressed,
       ]}
     >
-      {poweredOn ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={silverGradient}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.onRail}
-        />
-      ) : null}
-
       <View style={styles.topRow}>
         <View style={[styles.iconWrap, poweredOn && styles.iconWrapOn]}>
           {poweredOn ? (
@@ -90,7 +80,6 @@ export function DeviceCard({
           accessibilityState={{ checked: isOn, disabled: offline }}
           accessibilityLabel={`Toggle ${meta.name}`}
           disabled={offline}
-          hitSlop={10}
           onPress={handleToggle}
           style={[
             styles.quickToggle,
@@ -105,10 +94,10 @@ export function DeviceCard({
               end={{ x: 1, y: 1 }}
               style={styles.quickToggleFill}
             >
-              <Power size={18} color={colors.onSilver} strokeWidth={2.5} />
+              <Power size={20} color={colors.onSilver} strokeWidth={2.5} />
             </LinearGradient>
           ) : (
-            <Power size={18} color={colors.muted} strokeWidth={2.1} />
+            <Power size={20} color={colors.muted} strokeWidth={2.1} />
           )}
         </Pressable>
       </View>
@@ -160,15 +149,8 @@ const styles = StyleSheet.create({
   },
   cardOffline: {
     opacity: 0.62,
-  },
-  onRail: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.surface,
   },
   pressed: {
     opacity: 0.8,
@@ -176,7 +158,7 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
   iconWrap: {
@@ -200,8 +182,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickToggle: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.inputBg,
     borderWidth: 1,
@@ -221,20 +203,23 @@ const styles = StyleSheet.create({
   },
   name: {
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
-    marginTop: 14,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    marginTop: spacing.md,
   },
   room: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   statusDot: {
     width: 7,
@@ -253,8 +238,10 @@ const styles = StyleSheet.create({
   status: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontWeight: '400',
     flex: 1,
+    fontVariant: ['tabular-nums'],
   },
   statusTextOn: {
     color: colors.successText,

@@ -143,9 +143,9 @@ export function HomeScreen({
           </Pressable>
           <View style={styles.weatherRow}>
             <WeatherGlyph kind={weather.icon} size={16} color={colors.muted} />
-            <Text style={styles.weatherText}>
+            <Text style={styles.weatherText} numberOfLines={1}>
               {weather.label}
-              {weather.temp ? ` • ${weather.temp}` : ''} • Lokal
+              {weather.temp ? ` • ${weather.temp}` : ''}
             </Text>
           </View>
         </View>
@@ -160,22 +160,18 @@ export function HomeScreen({
       </View>
 
       <Card style={styles.energyCard}>
-        <View style={styles.energyTop}>
-          <View style={styles.flex}>
-            <View style={styles.energyLabelRow}>
-              <Text style={styles.energyLabel}>TOTAL DAYA AKTIF</Text>
-              <View style={[styles.connPill, { backgroundColor: connTone.bg }]}>
-                <View style={[styles.connDot, { backgroundColor: connTone.dot }]} />
-                <Text style={[styles.connText, { color: connTone.text }]}>{connTone.label}</Text>
-              </View>
-            </View>
-            <View style={styles.energyValueWrap}>
-              <SilverGradientText text={formatWatt(totalWatt)} fontSize={38} />
-            </View>
+        <View style={styles.energyLabelRow}>
+          <View style={styles.energyLabelWrap}>
+            <Zap size={14} color={colors.silver} strokeWidth={2.2} />
+            <Text style={styles.energyLabel}>TOTAL DAYA AKTIF</Text>
           </View>
-          <View style={styles.energyIconWrap}>
-            <Zap size={24} color={colors.text} strokeWidth={2.2} />
+          <View style={[styles.connPill, { backgroundColor: connTone.bg }]}>
+            <View style={[styles.connDot, { backgroundColor: connTone.dot }]} />
+            <Text style={[styles.connText, { color: connTone.text }]}>{connTone.label}</Text>
           </View>
+        </View>
+        <View style={styles.energyValueWrap}>
+          <SilverGradientText text={formatWatt(totalWatt)} fontSize={40} />
         </View>
         <View style={styles.energyMetaRow}>
           <View style={styles.metaItem}>
@@ -210,60 +206,13 @@ export function HomeScreen({
           {status !== 'connecting' ? (
             <Button
               label="Sambungkan"
-              tone="primary"
+              tone="secondary"
               compact
-              icon={<Wifi size={14} color={colors.onSilver} strokeWidth={2.4} />}
+              icon={<Wifi size={14} color={colors.text} strokeWidth={2.4} />}
               onPress={onOpenDiscovery}
             />
           ) : null}
         </View>
-      ) : null}
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Tap-to-Run</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onAddScene}
-          style={({ pressed }) => [styles.sectionActionWrap, pressed && { opacity: 0.7 }]}
-        >
-          <Plus size={15} color={colors.silver} strokeWidth={2.4} />
-          <Text style={styles.sectionAction}>Skenario</Text>
-        </Pressable>
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.sceneRow}
-      >
-        {config.scenes.map((scene) => (
-          <Pressable
-            key={scene.id}
-            onPress={() => onRunScene(scene)}
-            onLongPress={() => onEditScene(scene)}
-            style={({ pressed }) => [
-              styles.scenePill,
-              scene.id === 'scene_sleep' && styles.scenePillFeatured,
-              pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <View style={styles.sceneIconWrap}>
-              <SceneGlyph emoji={scene.emoji} size={19} color={colors.text} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.sceneName} numberOfLines={1}>
-                {scene.name}
-              </Text>
-              <Text style={styles.sceneCount}>{scene.actions.length} aksi</Text>
-            </View>
-          </Pressable>
-        ))}
-        <Pressable onPress={onAddScene} style={styles.sceneAddPill}>
-          <Plus size={18} color={colors.muted} strokeWidth={2.2} />
-          <Text style={styles.sceneAddText}>Baru</Text>
-        </Pressable>
-      </ScrollView>
-      {config.scenes.length > 0 ? (
-        <Text style={styles.sceneHint}>Ketuk skenario untuk menjalankan • tahan untuk mengedit</Text>
       ) : null}
 
       <View style={styles.sectionHeader}>
@@ -290,7 +239,7 @@ export function HomeScreen({
         <Card style={styles.emptyWrap}>
           <EmptyHint
             icon={<House size={32} color={colors.silver} strokeWidth={1.8} />}
-            title="Rumahmu masih sepi"
+            title="Rumah Anda masih sepi"
             body="Tekan tombol + di pojok kanan atas untuk memindai perangkat pintar di Wi-Fi lokal. Tanpa login, tanpa cloud."
             action={
               <Button
@@ -360,7 +309,55 @@ export function HomeScreen({
           ))}
         </View>
       )}
-      <View style={{ height: spacing.md }} />
+
+      <View style={[styles.sectionHeader, styles.sceneSectionHeader]}>
+        <Text style={styles.sectionTitle}>Tap-to-Run</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tambah skenario"
+          onPress={onAddScene}
+          style={({ pressed }) => [styles.sectionActionWrap, pressed && { opacity: 0.7 }]}
+        >
+          <Plus size={15} color={colors.silver} strokeWidth={2.4} />
+          <Text style={styles.sectionAction}>Skenario</Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.sceneRow}
+      >
+        {config.scenes.map((scene) => (
+          <Pressable
+            key={scene.id}
+            onPress={() => onRunScene(scene)}
+            onLongPress={() => onEditScene(scene)}
+            style={({ pressed }) => [
+              styles.scenePill,
+              scene.id === 'scene_sleep' && styles.scenePillFeatured,
+              pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] },
+            ]}
+          >
+            <View style={styles.sceneIconWrap}>
+              <SceneGlyph emoji={scene.emoji} size={19} color={colors.text} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.sceneName} numberOfLines={1}>
+                {scene.name}
+              </Text>
+              <Text style={styles.sceneCount}>{scene.actions.length} aksi</Text>
+            </View>
+          </Pressable>
+        ))}
+        <Pressable onPress={onAddScene} style={styles.sceneAddPill}>
+          <Plus size={18} color={colors.muted} strokeWidth={2.2} />
+          <Text style={styles.sceneAddText}>Baru</Text>
+        </Pressable>
+      </ScrollView>
+      {config.scenes.length > 0 ? (
+        <Text style={styles.sceneHint}>Ketuk skenario untuk menjalankan • tahan untuk mengedit</Text>
+      ) : null}
+      <View style={{ height: spacing.lg }} />
     </ScrollView>
   );
 }
@@ -383,67 +380,36 @@ const styles = StyleSheet.create({
   greeting: {
     color: colors.muted,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
+    fontWeight: '400',
   },
   houseRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: 3,
+    marginTop: spacing.xxs,
   },
   houseName: {
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.5,
     maxWidth: '88%',
   },
   weatherRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 7,
+    gap: spacing.sm,
+    marginTop: spacing.xxs,
   },
   weatherText: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   addButton: {
-    width: 46,
-    height: 46,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  energyCard: {
-    padding: spacing.xl,
-    marginBottom: spacing.lg,
-  },
-  energyTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  energyLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  energyLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  energyValueWrap: {
-    marginTop: 2,
-  },
-  energyIconWrap: {
     width: 48,
     height: 48,
     borderRadius: radii.pill,
@@ -453,13 +419,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  energyCard: {
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  energyLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  energyLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  energyLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+  },
+  energyValueWrap: {
+    marginTop: spacing.xxs,
+  },
   connPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: spacing.xxs,
     borderRadius: radii.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
   connDot: {
     width: 6,
@@ -468,28 +461,33 @@ const styles = StyleSheet.create({
   },
   connText: {
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '600',
   },
   energyMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.lg,
+    flexWrap: 'wrap',
+    marginTop: spacing.md,
     gap: spacing.md,
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: spacing.xxs,
   },
   metaValue: {
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   metaLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   metaDivider: {
     width: 1,
@@ -509,14 +507,16 @@ const styles = StyleSheet.create({
   },
   offlineTitle: {
     color: colors.warnText,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   offlineText: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -525,27 +525,33 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.md,
   },
+  sceneSectionHeader: {
+    marginTop: spacing.md,
+  },
   sectionTitle: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '600',
   },
   sectionActionWrap: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingLeft: 8,
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.sm,
   },
   sectionAction: {
     color: colors.silver,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   deviceCount: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   sceneRow: {
     gap: spacing.sm,
@@ -581,17 +587,20 @@ const styles = StyleSheet.create({
   },
   sceneName: {
     color: colors.text,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   sceneCount: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   sceneAddPill: {
     minWidth: 92,
+    minHeight: 48,
     borderRadius: radii.card,
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -605,12 +614,15 @@ const styles = StyleSheet.create({
   },
   sceneAddText: {
     color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   sceneHint: {
     color: colors.muted,
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
   },
   roomRow: {
@@ -627,8 +639,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: spacing.xs,
+    marginTop: spacing.xxs,
     marginBottom: spacing.sm,
   },
   pageDot: {

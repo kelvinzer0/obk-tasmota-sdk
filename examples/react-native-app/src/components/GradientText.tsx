@@ -7,14 +7,14 @@ import { silverGradient } from '../theme';
  */
 export function SilverGradientText({
   text,
-  fontSize = 38,
+  fontSize = 40,
   id = 'silverTotalPower',
 }: {
   text: string;
   fontSize?: number;
   id?: string;
 }) {
-  const height = Math.ceil(fontSize * 1.32);
+  const height = Math.ceil(fontSize * 1.2);
   return (
     <Svg width="100%" height={height}>
       <Defs>
@@ -33,7 +33,7 @@ export function SilverGradientText({
         y={fontSize * 1.04}
         fill={`url(#${id})`}
         fontSize={fontSize}
-        fontWeight="800"
+        fontWeight="700"
         letterSpacing="-1"
       >
         {text}

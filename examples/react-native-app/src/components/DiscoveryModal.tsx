@@ -338,6 +338,7 @@ export function DiscoveryModal({
             </View>
             <Pressable
               accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               onPress={scanAgain}
               style={({ pressed }) => [styles.retryChip, pressed && { opacity: 0.72 }]}
             >
@@ -383,8 +384,12 @@ export function DiscoveryModal({
                       )}
                     </View>
                     <View style={styles.flex}>
-                      <Text style={styles.deviceName}>{device.name || device.topic}</Text>
-                      <Text style={styles.deviceTopic}>Topic: {device.topic}</Text>
+                      <Text style={styles.deviceName} numberOfLines={1}>
+                        {device.name || device.topic}
+                      </Text>
+                      <Text style={styles.deviceTopic} numberOfLines={1}>
+                        Topic: {device.topic}
+                      </Text>
                       <View style={styles.pillRow}>
                         <Pill
                           label={isTasmota ? 'Tasmota' : 'OpenBeken'}
@@ -447,8 +452,12 @@ export function DiscoveryModal({
               )}
             </View>
             <View style={styles.flex}>
-              <Text style={styles.deviceName}>{selected.name || selected.topic}</Text>
-              <Text style={styles.deviceTopic}>Topic client: {selected.topic}</Text>
+              <Text style={styles.deviceName} numberOfLines={1}>
+                {selected.name || selected.topic}
+              </Text>
+              <Text style={styles.deviceTopic} numberOfLines={1}>
+                Topic client: {selected.topic}
+              </Text>
             </View>
           </View>
 
@@ -574,7 +583,12 @@ function BrokerFields({
         autoCorrect={false}
         secureTextEntry
       />
-      <Button label="Coba Sambungkan" tone="primary" onPress={onSubmit} style={{ marginTop: 14 }} />
+      <Button
+        label="Coba Sambungkan"
+        tone="primary"
+        onPress={onSubmit}
+        style={{ marginTop: spacing.lg }}
+      />
       <Text style={styles.tinyHint}>
         {hasNativeTcp()
           ? 'MQTT TCP langsung (port 1883) aktif di APK ini; ws:// dan wss:// juga didukung.'
@@ -606,7 +620,9 @@ const styles = StyleSheet.create({
   stepLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
+    flexShrink: 1,
   },
   stepLine: {
     width: 18,
@@ -619,10 +635,11 @@ const styles = StyleSheet.create({
   },
   scanHint: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
     textAlign: 'center',
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
     paddingHorizontal: spacing.xs,
   },
   inlineLoading: {
@@ -634,7 +651,8 @@ const styles = StyleSheet.create({
   inlineLoadingText: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
   },
   authBox: {
     marginTop: spacing.lg,
@@ -653,14 +671,16 @@ const styles = StyleSheet.create({
   },
   authTitle: {
     color: colors.warnText,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
     flex: 1,
   },
   authText: {
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     marginBottom: spacing.xs,
   },
   formCard: {
@@ -675,7 +695,8 @@ const styles = StyleSheet.create({
   formTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    lineHeight: 22,
+    fontWeight: '600',
     marginBottom: spacing.sm,
   },
   resultsHeader: {
@@ -686,19 +707,21 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
   },
   sectionSubtitle: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   retryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -709,7 +732,8 @@ const styles = StyleSheet.create({
   retryChipText: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '800',
+    lineHeight: 16,
+    fontWeight: '600',
   },
   list: {
     gap: spacing.md,
@@ -722,7 +746,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
+    padding: spacing.lg,
   },
   deviceIcon: {
     width: 46,
@@ -736,18 +760,21 @@ const styles = StyleSheet.create({
   },
   deviceName: {
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   deviceTopic: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 2,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   pillRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginTop: 6,
+    gap: spacing.xxs,
+    marginTop: spacing.sm,
     flexWrap: 'wrap',
   },
   emptyCard: {
@@ -755,7 +782,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.xl,
+    padding: spacing.lg,
     alignItems: 'center',
   },
   emptyIconWrap: {
@@ -772,23 +799,28 @@ const styles = StyleSheet.create({
   emptyTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    lineHeight: 22,
+    fontWeight: '600',
   },
   emptyText: {
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: spacing.xs,
   },
   manualToggle: {
+    minHeight: 48,
     paddingVertical: spacing.lg,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   manualToggleText: {
     color: colors.silver,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   manualRow: {
     flexDirection: 'row',
@@ -803,15 +835,16 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    padding: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.lg,
   },
   fieldLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.lg,
-    marginBottom: 7,
+    marginBottom: spacing.sm,
   },
   wrapRow: {
     flexDirection: 'row',
@@ -822,7 +855,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
-    paddingVertical: 10,
+    paddingVertical: spacing.md,
     borderRadius: radii.input,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
@@ -836,8 +869,9 @@ const styles = StyleSheet.create({
   iconChoiceText: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
-    marginTop: 4,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   iconChoiceTextActive: {
     color: colors.text,
@@ -849,11 +883,12 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
+    borderColor: colors.dangerBorder,
     borderWidth: 1,
     borderRadius: radii.input,
     padding: spacing.md,
@@ -861,7 +896,8 @@ const styles = StyleSheet.create({
   tinyHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
   },
 });

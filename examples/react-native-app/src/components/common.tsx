@@ -18,19 +18,31 @@ import { colors, radii, shadows, spacing } from '../theme';
 export function ModalHeader({
   title,
   subtitle,
+  subtitleNumberOfLines,
   onClose,
   right,
 }: {
   title: string;
   subtitle?: string;
+  subtitleNumberOfLines?: number;
   onClose?: () => void;
   right?: ReactNode;
 }) {
   return (
     <View style={styles.modalHeader}>
       <View style={styles.modalHeaderText}>
-        <Text style={styles.modalTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.modalSubtitle}>{subtitle}</Text> : null}
+        <Text style={styles.modalTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            style={styles.modalSubtitle}
+            numberOfLines={subtitleNumberOfLines}
+            maxFontSizeMultiplier={1.4}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
       {right}
       {onClose ? (
@@ -57,10 +69,12 @@ export function FullScreenModal({
   scroll = true,
   contentStyle,
   footerStyle,
+  subtitleNumberOfLines,
 }: {
   visible: boolean;
   title: string;
   subtitle?: string;
+  subtitleNumberOfLines?: number;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -80,11 +94,16 @@ export function FullScreenModal({
     >
       <View style={[styles.safe, { paddingTop: insets.top }]}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.flex}
         >
           <View style={styles.modalTop}>
-            <ModalHeader title={title} subtitle={subtitle} onClose={onClose} />
+            <ModalHeader
+              title={title}
+              subtitle={subtitle}
+              subtitleNumberOfLines={subtitleNumberOfLines}
+              onClose={onClose}
+            />
           </View>
           {scroll ? (
             <ScrollView
@@ -96,6 +115,7 @@ export function FullScreenModal({
               ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              automaticallyAdjustKeyboardInsets
             >
               {children}
             </ScrollView>
@@ -148,7 +168,7 @@ export function CenterModal({
       navigationBarTranslucent
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[
           styles.centerBackdrop,
           {
@@ -220,19 +240,21 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: colors.text,
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
   modalSubtitle: {
     color: colors.muted,
-    fontSize: 13,
-    marginTop: 4,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   closeButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
     borderColor: colors.border,
@@ -268,11 +290,11 @@ const styles = StyleSheet.create({
     ...shadows.floating,
   },
   centerContent: {
-    padding: spacing.xl,
+    padding: spacing.lg,
     paddingBottom: spacing.sm,
   },
   centerFooter: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
   empty: {
@@ -294,13 +316,15 @@ const styles = StyleSheet.create({
   emptyTitle: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '600',
     textAlign: 'center',
   },
   emptyBody: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: spacing.sm,
   },

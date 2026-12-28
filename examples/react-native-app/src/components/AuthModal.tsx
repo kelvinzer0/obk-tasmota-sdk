@@ -100,16 +100,18 @@ const styles = StyleSheet.create({
   },
   hint: {
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     textAlign: 'center',
   },
   label: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.md,
-    marginBottom: 7,
+    marginBottom: spacing.sm,
   },
   errorBox: {
     marginTop: spacing.md,
@@ -121,7 +123,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
   },
 });

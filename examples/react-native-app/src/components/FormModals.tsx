@@ -37,6 +37,7 @@ import { CenterModal, FullScreenModal } from './common';
 import { SCENE_ICON_KEYS, SceneGlyph } from '../icons';
 
 const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
+const TIMER_PRESETS = [5, 15, 30, 60, 120];
 const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
 const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
 
@@ -50,13 +51,14 @@ function ActionSelector({
   allowNone?: boolean;
 }) {
   return (
-    <View style={styles.chipRow}>
+    <View style={styles.actionSelectorRow}>
       {ACTION_KINDS.map((kind) => (
         <Chip
           key={kind}
-          label={kind === 'ON' ? 'Nyalakan' : kind === 'OFF' ? 'Matikan' : 'Balik'}
+          label={kind === 'ON' ? 'Nyalakan' : kind === 'OFF' ? 'Matikan' : 'Balikkan'}
           active={value === kind}
           onPress={() => onChange(allowNone && value === kind ? undefined : kind)}
+          style={styles.actionSelectorChip}
         />
       ))}
     </View>
@@ -80,6 +82,7 @@ export function SceneModal({
   const { width } = useWindowDimensions();
   const actionPageWidth = Math.max(220, width - spacing.lg * 2);
   const actionPagerRef = useRef<ScrollViewInstance>(null);
+  const iconScrollRef = useRef<ScrollViewInstance>(null);
   const [actionPage, setActionPage] = useState(0);
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('⚡');
@@ -105,6 +108,27 @@ export function SceneModal({
     actionPagerRef.current?.scrollTo({ x: actionPage * actionPageWidth, animated: false });
   }, [actionPageWidth]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const scrollToIcon = (iconValue: string, animated = true) => {
+    const index = SCENE_ICON_KEYS.indexOf(iconValue);
+    if (index < 0) return;
+    const iconSize = 52;
+    const gap = spacing.sm;
+    const viewport = Math.max(0, width - spacing.lg * 2);
+    const centerOffset = Math.max(0, (viewport - iconSize) / 2);
+    const x = Math.max(0, index * (iconSize + gap) - centerOffset);
+    iconScrollRef.current?.scrollTo({ x, animated });
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    const id = setTimeout(() => {
+      scrollToIcon(scene?.emoji ?? '⚡', false);
+    }, 80);
+    return () => clearTimeout(id);
+    // Posisikan ikon terpilih setelah konten modal selesai dipasang.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, scene, width]);
+
   const save = () => {
     if (!name.trim()) {
       setError('Beri nama skenario terlebih dahulu');
@@ -129,7 +153,8 @@ export function SceneModal({
     <FullScreenModal
       visible={visible}
       title={scene ? 'Edit Skenario' : 'Skenario Baru'}
-      subtitle="Tap-to-Run — jalankan banyak aksi dengan satu sentuhan"
+      subtitle="Satu ketuk, banyak aksi"
+      subtitleNumberOfLines={1}
       onClose={onClose}
       footer={<Button label="Simpan Skenario" tone="primary" onPress={save} />}
       footerStyle={{ paddingBottom: insets.bottom + spacing.lg }}
@@ -143,6 +168,7 @@ export function SceneModal({
       />
       <Text style={styles.fieldLabel}>Ikon</Text>
       <ScrollView
+        ref={iconScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.iconRow}
@@ -156,7 +182,10 @@ export function SceneModal({
               accessibilityRole="button"
               accessibilityLabel={`Pilih ikon skenario ${index + 1}`}
               accessibilityState={{ selected }}
-              onPress={() => setEmoji(item)}
+              onPress={() => {
+                setEmoji(item);
+                scrollToIcon(item);
+              }}
               style={({ pressed }) => [
                 styles.iconOption,
                 selected && styles.iconOptionActive,
@@ -190,8 +219,12 @@ export function SceneModal({
         {rows.map((row) => (
           <View key={row.topic} style={{ width: actionPageWidth }}>
             <View style={styles.actionCard}>
-              <Text style={styles.actionTitle}>{row.label}</Text>
-              <Text style={styles.actionSub}>{row.sub}</Text>
+              <Text style={styles.actionTitle} numberOfLines={2}>
+                {row.label}
+              </Text>
+              <Text style={styles.actionSub} numberOfLines={2}>
+                {row.sub}
+              </Text>
               <ActionSelector
                 value={actions[row.topic]}
                 allowNone
@@ -355,6 +388,99 @@ export function ScheduleModal({
       <Text style={styles.hint}>
         Tasmota: jadwal ditulis ke Timer1–Timer16 di firmware dan tetap berjalan tanpa aplikasi.
         OpenBeken: jadwal disimpan lokal dan dijalankan saat aplikasi terhubung ke broker.
+      </Text>
+    </FullScreenModal>
+  );
+}
+
+export function TimerModal({
+  visible,
+  devices,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  devices: PairedDevice[];
+  onClose: () => void;
+  onSave: (data: { deviceTopic: string; action: 'ON' | 'OFF'; minutes: number }) => void;
+}) {
+  const [deviceTopic, setDeviceTopic] = useState('');
+  const [minutes, setMinutes] = useState('30');
+  const [action, setAction] = useState<'ON' | 'OFF'>('OFF');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setDeviceTopic(devices[0]?.topic ?? '');
+    setMinutes('30');
+    setAction('OFF');
+    setError(null);
+  }, [visible, devices]);
+
+  const save = () => {
+    if (!deviceTopic) {
+      setError('Pilih perangkat tujuan');
+      return;
+    }
+    const value = Number(minutes.replace(',', '.'));
+    if (!Number.isFinite(value) || value < 1 || value > 1440) {
+      setError('Isi durasi 1–1440 menit');
+      return;
+    }
+    onSave({ deviceTopic, action, minutes: Math.round(value) });
+  };
+
+  return (
+    <FullScreenModal
+      visible={visible}
+      title="Tambah Timer"
+      subtitle="Hitung mundur untuk perangkat"
+      onClose={onClose}
+      footer={<Button label="Mulai Timer" tone="primary" onPress={save} />}
+    >
+      <Text style={styles.fieldLabel}>Perangkat</Text>
+      {devices.length === 0 ? (
+        <Text style={styles.hint}>Tambahkan perangkat terlebih dahulu dari Beranda.</Text>
+      ) : (
+        <View style={styles.wrapRow}>
+          {devices.map((d) => (
+            <Chip
+              key={d.topic}
+              label={d.name}
+              active={deviceTopic === d.topic}
+              onPress={() => setDeviceTopic(d.topic)}
+            />
+          ))}
+        </View>
+      )}
+
+      <Text style={styles.fieldLabel}>Durasi (menit)</Text>
+      <Input
+        value={minutes}
+        onChangeText={setMinutes}
+        placeholder="30"
+        keyboardType="numeric"
+        maxLength={4}
+      />
+      <View style={styles.chipRow}>
+        {TIMER_PRESETS.map((preset) => (
+          <Chip
+            key={preset}
+            label={`${preset} m`}
+            active={minutes === String(preset)}
+            onPress={() => setMinutes(String(preset))}
+          />
+        ))}
+      </View>
+
+      <Text style={styles.fieldLabel}>Aksi</Text>
+      <View style={styles.chipRow}>
+        <Chip label="Matikan" active={action === 'OFF'} onPress={() => setAction('OFF')} />
+        <Chip label="Nyalakan" active={action === 'ON'} onPress={() => setAction('ON')} />
+      </View>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <Text style={styles.hint}>
+        Timer berjalan selama aplikasi aktif dan terhubung ke broker MQTT.
       </Text>
     </FullScreenModal>
   );
@@ -692,15 +818,17 @@ const styles = StyleSheet.create({
   fieldLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
   sectionLabel: {
     color: colors.silver,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    letterSpacing: 0.4,
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
@@ -715,12 +843,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
+  actionSelectorRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  actionSelectorChip: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   iconScroll: {
     marginHorizontal: -spacing.xs,
   },
   iconRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.sm,
     paddingHorizontal: spacing.xs,
     paddingRight: spacing.md,
   },
@@ -746,7 +884,8 @@ const styles = StyleSheet.create({
   pagerCounter: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '400',
     marginBottom: spacing.sm,
   },
   pagerDots: {
@@ -754,7 +893,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: spacing.xs,
     marginBottom: spacing.sm,
   },
   pagerDot: {
@@ -772,41 +911,45 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radii.card,
-    padding: spacing.md,
+    padding: spacing.lg,
     marginBottom: spacing.md,
   },
   actionTitle: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   actionSub: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 3,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   inlineCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radii.card,
-    padding: spacing.md,
+    padding: spacing.lg,
     marginTop: spacing.md,
   },
   hint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 19,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.sm,
   },
   errorText: {
     color: colors.dangerText,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     marginTop: spacing.md,
     backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
+    borderColor: colors.dangerBorder,
     borderWidth: 1,
     borderRadius: radii.input,
     padding: spacing.md,
@@ -830,13 +973,15 @@ const styles = StyleSheet.create({
   gateTitle: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '600',
     textAlign: 'center',
   },
   gateBody: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: spacing.sm,
   },
@@ -845,13 +990,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
     borderRadius: radii.input,
     padding: spacing.md,
-    gap: 6,
+    gap: spacing.sm,
     marginTop: spacing.lg,
   },
   gateListText: {
     color: colors.text,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
   },
   gateActions: {
     flexDirection: 'row',
@@ -866,13 +1012,16 @@ const styles = StyleSheet.create({
   },
   shareHouse: {
     color: colors.text,
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
   },
   shareMeta: {
     color: colors.muted,
     fontSize: 12,
-    marginTop: 4,
+    lineHeight: 16,
+    fontWeight: '400',
+    marginTop: spacing.xxs,
   },
   qrWrap: {
     alignSelf: 'center',
@@ -884,13 +1033,16 @@ const styles = StyleSheet.create({
   qrBroker: {
     color: colors.muted,
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: spacing.xs,
   },
   qrHint: {
     color: colors.muted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
+    fontWeight: '400',
     marginTop: spacing.md,
   },
   qrWarning: {
@@ -907,8 +1059,8 @@ const styles = StyleSheet.create({
   qrWarningText: {
     color: colors.warnText,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
     flex: 1,
-    fontWeight: '600',
+    fontWeight: '400',
   },
 });
