@@ -41,7 +41,6 @@ import { roomLabel, t, weekdayLabel } from '../i18n';
 const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
 const TIMER_PRESETS = [5, 15, 30, 60, 120];
 const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
-const QR_WARNING = t('qr_warning');
 
 function ActionSelector({
   value,
@@ -818,7 +817,7 @@ export function QrModal({
             <ShieldAlert size={34} color={colors.warn} strokeWidth={1.9} />
           </View>
           <Text style={styles.gateTitle}>{t('qr_warning_title')}</Text>
-          <Text style={styles.gateBody}>{QR_WARNING}</Text>
+          <Text style={styles.gateBody}>{t('qr_warning')}</Text>
           <View style={styles.gateList}>
             <Text style={styles.gateListText}>{t('qr_warning_item_credentials')}</Text>
             <Text style={styles.gateListText}>{t('qr_warning_item_data')}</Text>
@@ -837,7 +836,7 @@ export function QrModal({
         <>
           <View style={styles.qrWarning}>
             <TriangleAlert size={18} color={colors.warnText} strokeWidth={2.1} />
-            <Text style={styles.qrWarningText}>{QR_WARNING}</Text>
+            <Text style={styles.qrWarningText}>{t('qr_warning')}</Text>
           </View>
           <View style={styles.shareSummary}>
             <Text style={styles.shareHouse}>{config.houseName}</Text>

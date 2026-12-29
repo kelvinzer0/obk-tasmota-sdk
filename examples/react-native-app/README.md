@@ -32,9 +32,9 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   di bawah), perubahan status perangkat, atau deteksi selesai (daya rendah beberapa menit); aksi
   berupa kontrol perangkat atau notifikasi lokal sistem.
 - **Saya** — konfigurasi broker MQTT (lokal/cloud, TCP atau WebSocket) dalam lembar edit, nama rumah,
-  tarif listrik & batas daya VA, QR berbagi akses, cadangkan/pulihkan file JSON atau QR dengan
-  ringkasan dan konfirmasi, serta reset data lokal. Input host/port/akun tervalidasi dan alamat
-  broker disusun otomatis.
+  pilihan **bahasa aplikasi (31 bahasa)** & **mata uang ISO 4217**, tarif listrik & batas daya VA, QR
+  berbagi akses, cadangkan/pulihkan file JSON atau QR dengan ringkasan dan konfirmasi, serta reset
+  data lokal. Input host/port/akun tervalidasi dan alamat broker disusun otomatis.
 - **Tab bawah 3 menu** — Beranda, Otomasi, Saya dengan ikon Lucide (`House`, `Timer`, `User`) dan
   padding aman untuk navigation bar Android.
 - **Tampilan hitam/perak** — latar `#000000`, kartu `#101113`, border `#26282C`, aksen gradien
@@ -42,18 +42,37 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   `lucide-react-native`; tidak ada emoji di UI (kunci emoji lama tetap tersimpan agar skenario
   lama tidak rusak).
 
-## Lokalisasi (English & Bahasa Indonesia)
+## Lokalisasi (31 bahasa) & mata uang
 
-UI aplikasi tersedia dalam **English** (`en`, bahasa sumber Crowdin) dan **Bahasa Indonesia** (`id`).
-Katalog locale berupa JSON datar di:
+UI aplikasi tersedia dalam **31 bahasa** yang dibundel sebagai katalog JSON datar di
+`src/i18n/locales/`:
 
-- `src/i18n/locales/en.json` — sumber utama di Crowdin.
-- `src/i18n/locales/id.json` — terjemahan Bahasa Indonesia.
+`af`, `ar`, `ca`, `cs`, `da`, `de`, `el`, `en`, `es-ES`, `fi`, `fr`, `he`, `hu`, `id`, `it`, `ja`,
+`ko`, `nl`, `no`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sr`, `sv-SE`, `tr`, `uk`, `vi`, `zh-CN`,
+`zh-TW`.
 
-Saat runtime, `src/i18n/index.ts` memakai `expo-localization` untuk membaca locale perangkat:
-`id`/`in` memilih Bahasa Indonesia, sedangkan locale lain jatuh kembali ke English. Semua teks UI
-melalui `t()` dengan placeholder gaya `i18n-js` (`%{name}`); `roomLabel()`, `weekdayLabel()`, dan
-`iconLabel()` melokalkan tampilan tanpa mengubah data tersimpan.
+Semua katalog memiliki 647 kunci yang sama dengan sumber `en.json` (termasuk placeholder
+`%{name}`). Saat runtime, `src/i18n/index.ts` memakai `expo-localization` untuk mendeteksi locale
+perangkat (dengan alias seperti `in`→`id`, `iw`→`he`, `nb`/`nn`→`no`, serta pemetaan region untuk
+`pt-BR`/`pt-PT` dan `zh-CN`/`zh-TW`), lalu jatuh kembali ke English bila tidak dikenali.
+
+Pengguna dapat mengganti bahasa kapan saja lewat **Saya → Bahasa & Mata Uang → Bahasa**. Perubahan
+langsung diterapkan tanpa restart (store eksternal + hook `useLocale()`), dan pilihan disimpan di
+AsyncStorage pada kunci `@obk-tasmota/locale/v1`. Semua teks UI melalui `t()`; `roomLabel()`,
+`weekdayLabel()`, dan `iconLabel()` melokalkan tampilan tanpa mengubah data tersimpan.
+
+### Format mata uang semua ISO 4217
+
+Aplikasi tidak lagi terbatas pada Rupiah. **Saya → Bahasa & Mata Uang → Mata uang** menampilkan
+seluruh **166 mata uang ISO 4217** yang dapat dicari berdasarkan kode atau nama lokal. Kode mata uang
+terpilih disimpan sebagai `preferences.currency` (opsional; default `IDR` untuk kompatibilitas data
+lama), divalidasi saat impor backup/QR, dan disanitasi saat memuat konfigurasi.
+
+Format angka memakai `dinero.js` + data `dinero.js/currencies` untuk satuan minor ISO, lalu
+`Intl.NumberFormat` dengan locale tag bahasa yang dipilih untuk simbol, desimal, dan pemisah ribuan
+(mendukung mata uang 0 desimal seperti JPY, 3 desimal seperti KWD, hingga non-desimal seperti MGA/MRU;
+ada fallback string bila `Intl` tidak tersedia). Tarif per kWh, kartu biaya harian perangkat, serta
+perkiraan biaya harian/bulanan di layar detail memakai formatter yang sama.
 
 Kompatibilitas data lama tetap dijaga:
 
@@ -65,7 +84,8 @@ Kompatibilitas data lama tetap dijaga:
 ### Sinkronisasi Crowdin lewat CI
 
 Proyek Crowdin: <https://crowdin.com/project/openbeken-tasmota-sdk> (ID `967639`), dengan source
-language `en` dan target Bahasa Indonesia `id`. Pemetaan file ada di `crowdin.yml`:
+language `en` dan 30 bahasa target (total 31 katalog dibundel di aplikasi). Pemetaan file ada di
+`crowdin.yml`:
 
 ```yaml
 files:
@@ -78,10 +98,14 @@ berubah di `main`, serta terjadwal harian dan bisa dijalankan manual:
 
 - Mengunggah `en.json` sebagai source Crowdin.
 - Mengunduh terjemahan target `id` dari Crowdin ke `id.json` dan membuka/memperbarui PR di branch
-  `l10n_crowdin_translations`.
+  `l10n_crowdin_translations`. Katalog 29 bahasa lain saat ini adalah snapshot terjemahan Crowdin
+  yang dibundel di repo; CI belum mengunduh ulang semuanya otomatis.
 - `workflow_dispatch` menyediakan input `upload_translations` untuk seed/unggah awal `id.json` yang
   sudah ada ke Crowdin sebelum sinkronisasi berikutnya. Untuk operasi normal biarkan opsi ini mati
   agar perubahan translator di Crowdin tidak tertimpa file repo lama.
+- Kunci baru untuk pemilih bahasa & mata uang (`settings_general_*`, `settings_language_*`,
+  `settings_currency_*`) sudah ditambahkan ke `en.json` dan seluruh katalog; terjemahannya dapat
+  disesuaikan lebih lanjut lewat QA manual di Crowdin.
 
 Workflow CI memakai ID proyek `967639` dan membutuhkan secret GitHub Actions
 `CROWDIN_PERSONAL_TOKEN`; **jangan** commit token atau file `.env`. Build APK (`android-apk.yml`) tidak
@@ -300,20 +324,24 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
 - `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
 - `src/useWeather.ts` / `src/weather.ts` — izin lokasi foreground, pengambilan koordinat pengguna,
   dan pemetaan kode cuaca WMO Open-Meteo ke ikon/label yang dilokalkan.
-- `src/i18n/index.ts` / `src/i18n/locales/{en,id}.json` — resolver locale perangkat, helper
-  terjemahan, dan katalog English/Indonesia yang disinkronkan lewat Crowdin CI.
+- `src/i18n/index.ts` / `src/i18n/locales/*.json` — katalog 31 bahasa, resolver locale perangkat,
+  store bahasa aktif (`useLocale()`, `changeLocale()`, persistensi AsyncStorage), dan helper
+  terjemahan.
+- `src/currency.ts` — metadata 166 mata uang ISO 4217 via `dinero.js/currencies`, validasi kode,
+  normalisasi, dan nama mata uang lokal (`Intl.DisplayNames` dengan fallback kode).
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).
 - `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.
 - `src/components/` — `DiscoveryModal`, `AuthModal`, `Radar`, `FormModals`, `DeviceCard`,
-  `TabBar`, `GradientText`, `ui`.
+  `PickerSheet`, `TabBar`, `GradientText`, `ui`.
 - `src/theme.ts` — token warna hitam/perak, gradien perak, radius (kartu 24, input 16, tombol pil),
   spacing, dan shadow.
 - `src/icons.tsx` — pemetaan ikon Lucide untuk skenario (kunci emoji lama tetap didukung sebagai
   data tersimpan), perangkat, dan cuaca. Emoji tidak lagi dirender sebagai UI.
-- `src/storage.ts` — validasi/sanitasi konfigurasi, backup JSON, payload QR.
+- `src/storage.ts` — validasi/sanitasi konfigurasi (termasuk `preferences.currency`), backup JSON,
+  payload QR.
 - `src/metrics.ts` / `src/types.ts` / `src/format.ts` — pembacaan metrik `ENERGY`, tipe data, format
-  tampilan.
+  tampilan & `formatCurrency()` berbasis `dinero.js` + `Intl.NumberFormat`.
 - `src/defaults.ts` — pembaca `EXPO_PUBLIC_*`.
 
 ## Catatan pengujian

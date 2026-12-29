@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isCurrencyCode, normalizeCurrencyCode } from './currency';
 import { t } from './i18n';
 import type { Firmware } from 'obk-tasmota-mqtt';
 import {
@@ -245,6 +246,9 @@ const sanitizePreferences = (value: unknown): AppPreferences => {
   const out: AppPreferences = {};
   if (Number.isFinite(tariff) && tariff > 0) out.tariffPerKwh = tariff;
   if (Number.isFinite(limit) && limit > 0) out.powerLimitVa = limit;
+  if (typeof p.currency === 'string' && isCurrencyCode(p.currency)) {
+    out.currency = normalizeCurrencyCode(p.currency);
+  }
   return out;
 };
 
@@ -648,6 +652,9 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           invalid(t('storage_error_energy_preferences'));
         }
       }
+    }
+    if ('currency' in preferences && !isCurrencyCode(preferences.currency)) {
+      invalid(t('storage_error_energy_preferences'));
     }
   }
 

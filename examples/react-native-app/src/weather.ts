@@ -15,6 +15,7 @@ export type WeatherIconKind =
 export interface WeatherSummary {
   icon: WeatherIconKind;
   label: string;
+  labelKey: string;
   temp: string | null;
   tempC?: number;
   source: 'open-meteo' | 'fallback' | 'loading';
@@ -49,86 +50,102 @@ const formatTemp = (tempC?: number) =>
   tempC !== undefined && Number.isFinite(tempC) ? `${Math.round(tempC)}°C` : null;
 
 export function loadingWeatherSummary(): WeatherSummary {
-  return { icon: 'cloud', label: t('weather_loading'), temp: null, source: 'loading' };
+  return {
+    icon: 'cloud',
+    label: t('weather_loading'),
+    labelKey: 'weather_loading',
+    temp: null,
+    source: 'loading',
+  };
 }
 
 export function fallbackWeatherSummary(tempC?: number): WeatherSummary {
   return {
     icon: 'cloud',
     label: t('weather_unavailable'),
+    labelKey: 'weather_unavailable',
     temp: formatTemp(tempC),
     tempC,
     source: 'fallback',
   };
 }
 
+const condition = (
+  icon: WeatherIconKind,
+  labelKey: string,
+): { icon: WeatherIconKind; label: string; labelKey: string } => ({
+  icon,
+  labelKey,
+  label: t(labelKey),
+});
+
 /** Petakan kode cuaca WMO Open-Meteo ke label & ikon yang ditampilkan aplikasi. */
 export function weatherConditionFromCode(
   code: number,
   isDay: boolean,
-): { icon: WeatherIconKind; label: string } {
-  if (!Number.isFinite(code)) return { icon: 'cloud', label: t('weather_unknown') };
+): { icon: WeatherIconKind; label: string; labelKey: string } {
+  if (!Number.isFinite(code)) return condition('cloud', 'weather_unknown');
   switch (Math.trunc(code)) {
     case 0:
       return isDay
-        ? { icon: 'sun', label: t('weather_clear') }
-        : { icon: 'moon', label: t('weather_clear_night') };
+        ? condition('sun', 'weather_clear')
+        : condition('moon', 'weather_clear_night');
     case 1:
       return isDay
-        ? { icon: 'partly-cloudy-day', label: t('weather_mostly_clear') }
-        : { icon: 'partly-cloudy-night', label: t('weather_mostly_clear_night') };
+        ? condition('partly-cloudy-day', 'weather_mostly_clear')
+        : condition('partly-cloudy-night', 'weather_mostly_clear_night');
     case 2:
       return isDay
-        ? { icon: 'partly-cloudy-day', label: t('weather_partly_cloudy') }
-        : { icon: 'partly-cloudy-night', label: t('weather_partly_cloudy_night') };
+        ? condition('partly-cloudy-day', 'weather_partly_cloudy')
+        : condition('partly-cloudy-night', 'weather_partly_cloudy_night');
     case 3:
-      return { icon: 'cloud', label: t('weather_cloudy') };
+      return condition('cloud', 'weather_cloudy');
     case 45:
     case 48:
-      return { icon: 'fog', label: t('weather_fog') };
+      return condition('fog', 'weather_fog');
     case 51:
-      return { icon: 'drizzle', label: t('weather_light_drizzle') };
+      return condition('drizzle', 'weather_light_drizzle');
     case 53:
-      return { icon: 'drizzle', label: t('weather_drizzle') };
+      return condition('drizzle', 'weather_drizzle');
     case 55:
-      return { icon: 'drizzle', label: t('weather_dense_drizzle') };
+      return condition('drizzle', 'weather_dense_drizzle');
     case 56:
     case 57:
-      return { icon: 'drizzle', label: t('weather_freezing_drizzle') };
+      return condition('drizzle', 'weather_freezing_drizzle');
     case 61:
-      return { icon: 'rain', label: t('weather_slight_rain') };
+      return condition('rain', 'weather_slight_rain');
     case 63:
-      return { icon: 'rain', label: t('weather_moderate_rain') };
+      return condition('rain', 'weather_moderate_rain');
     case 65:
-      return { icon: 'rain', label: t('weather_heavy_rain') };
+      return condition('rain', 'weather_heavy_rain');
     case 66:
     case 67:
-      return { icon: 'rain', label: t('weather_freezing_rain') };
+      return condition('rain', 'weather_freezing_rain');
     case 71:
-      return { icon: 'snow', label: t('weather_slight_snow') };
+      return condition('snow', 'weather_slight_snow');
     case 73:
-      return { icon: 'snow', label: t('weather_moderate_snow') };
+      return condition('snow', 'weather_moderate_snow');
     case 75:
-      return { icon: 'snow', label: t('weather_heavy_snow') };
+      return condition('snow', 'weather_heavy_snow');
     case 77:
-      return { icon: 'snow', label: t('weather_snow_grains') };
+      return condition('snow', 'weather_snow_grains');
     case 80:
-      return { icon: 'rain', label: t('weather_light_showers') };
+      return condition('rain', 'weather_light_showers');
     case 81:
-      return { icon: 'rain', label: t('weather_moderate_showers') };
+      return condition('rain', 'weather_moderate_showers');
     case 82:
-      return { icon: 'rain', label: t('weather_violent_showers') };
+      return condition('rain', 'weather_violent_showers');
     case 85:
-      return { icon: 'snow', label: t('weather_slight_snow_showers') };
+      return condition('snow', 'weather_slight_snow_showers');
     case 86:
-      return { icon: 'snow', label: t('weather_heavy_snow_showers') };
+      return condition('snow', 'weather_heavy_snow_showers');
     case 95:
-      return { icon: 'storm', label: t('weather_thunderstorm') };
+      return condition('storm', 'weather_thunderstorm');
     case 96:
     case 99:
-      return { icon: 'storm', label: t('weather_thunderstorm_hail') };
+      return condition('storm', 'weather_thunderstorm_hail');
     default:
-      return { icon: 'cloud', label: t('weather_unknown') };
+      return condition('cloud', 'weather_unknown');
   }
 }
 

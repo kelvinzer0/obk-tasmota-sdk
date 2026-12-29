@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   Cloud,
+  Coins,
   Database,
   Eye,
   EyeOff,
   House,
+  Languages,
   QrCode,
   RadioTower,
   ShieldAlert,
@@ -24,14 +27,25 @@ import { dateKey, type AppConfig, type AppPreferences, type BrokerConfig } from 
 import { buildBackupJson, parseImportedConfig } from '../storage';
 import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
 import { parseBrokerUrl, type BrokerProtocol } from '../mqttTcp';
-import { formatRupiah } from '../format';
+import { formatCurrency } from '../format';
+import {
+  CURRENCY_CODES,
+  currencyDisplayName,
+  normalizeCurrencyCode,
+} from '../currency';
 import { Button, Card, Chip, Input, Pill, SettingRow, ToggleSwitch } from '../components/ui';
 import { Pager } from '../components/Pager';
 import { EditSheet, SheetInput } from '../components/EditSheet';
+import { PickerSheet } from '../components/PickerSheet';
 import { QrScannerModal } from '../components/QrScannerModal';
-import { t } from '../i18n';
-
-const QR_WARNING = t('qr_warning');
+import {
+  getLocaleTag,
+  localeLabel,
+  LOCALE_OPTIONS,
+  t,
+  useLocale,
+  type SupportedLocale,
+} from '../i18n';
 
 const PROTOCOLS: { key: BrokerProtocol; label: string; port: number }[] = [
   { key: 'mqtt', label: 'mqtt://', port: 1883 },
@@ -60,7 +74,16 @@ const buildBrokerUrl = (protocol: BrokerProtocol, host: string, port: string) =>
   return `${protocol}://${formattedHost}:${port}`;
 };
 
-type SheetKind = 'house' | 'connection' | 'server' | 'account' | 'tariff' | 'va' | null;
+type SheetKind =
+  | 'house'
+  | 'connection'
+  | 'server'
+  | 'account'
+  | 'tariff'
+  | 'va'
+  | 'language'
+  | 'currency'
+  | null;
 
 export function SettingsScreen({
   config,
@@ -71,6 +94,7 @@ export function SettingsScreen({
   onDisconnect,
   onUpdateHouseName,
   onUpdatePreferences,
+  onChangeLocale,
   onShowQr,
   onRestoreConfig,
   onResetAll,
@@ -83,10 +107,12 @@ export function SettingsScreen({
   onDisconnect: () => void;
   onUpdateHouseName: (name: string) => void;
   onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
+  onChangeLocale: (locale: SupportedLocale) => void;
   onShowQr: () => void;
   onRestoreConfig: (config: AppConfig) => Promise<void>;
   onResetAll: () => Promise<void>;
 }) {
+  const locale = useLocale();
   const initial = parseBrokerParts(config.broker.url);
   const [mode, setMode] = useState<'local' | 'cloud'>(config.broker.mode);
   const [protocol, setProtocol] = useState<BrokerProtocol>(initial.protocol);
@@ -119,6 +145,7 @@ export function SettingsScreen({
     config.preferences.powerLimitVa ? String(config.preferences.powerLimitVa) : '',
   );
   const [vaError, setVaError] = useState<string | null>(null);
+  const [currencySearch, setCurrencySearch] = useState('');
 
   const [includePassword, setIncludePassword] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
@@ -164,6 +191,24 @@ export function SettingsScreen({
   const statusTone = connected ? 'success' : status === 'connecting' ? 'warn' : 'danger';
   const tariff = config.preferences.tariffPerKwh;
   const powerLimit = config.preferences.powerLimitVa;
+  const currency = normalizeCurrencyCode(config.preferences.currency);
+  const localeTag = getLocaleTag(locale);
+  const currencyNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const code of CURRENCY_CODES) {
+      map.set(code, currencyDisplayName(code, localeTag));
+    }
+    return map;
+  }, [localeTag]);
+  const filteredCurrencies = useMemo(() => {
+    const query = currencySearch.trim().toLowerCase();
+    if (!query) return CURRENCY_CODES;
+    return CURRENCY_CODES.filter((code) => {
+      const name = currencyNames.get(code) ?? code;
+      return code.toLowerCase().includes(query) || name.toLowerCase().includes(query);
+    });
+  }, [currencyNames, currencySearch]);
+  const qrWarning = t('qr_warning');
 
   const openSheet = (kind: Exclude<SheetKind, null>) => {
     setSheet(kind);
@@ -187,6 +232,8 @@ export function SettingsScreen({
     } else if (kind === 'va') {
       setVaDraft(powerLimit ? String(powerLimit) : '');
       setVaError(null);
+    } else if (kind === 'currency') {
+      setCurrencySearch('');
     }
   };
 
@@ -492,6 +539,29 @@ export function SettingsScreen({
           <Card style={styles.card}>
             <View style={styles.cardHead}>
               <View style={styles.iconWrap}>
+                <Languages size={20} color={colors.text} strokeWidth={2} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>{t('settings_general_title')}</Text>
+                <Text style={styles.cardSub}>{t('settings_general_subtitle')}</Text>
+              </View>
+            </View>
+            <SettingRow
+              label={t('settings_language_label')}
+              value={localeLabel(locale)}
+              onPress={() => openSheet('language')}
+            />
+            <SettingRow
+              label={t('settings_currency_label')}
+              value={`${currency} • ${formatCurrency(1234.5, currency)}`}
+              onPress={() => openSheet('currency')}
+              last
+            />
+          </Card>
+
+          <Card style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconWrap}>
                 <Zap size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
@@ -501,7 +571,7 @@ export function SettingsScreen({
             </View>
             <SettingRow
               label={t('settings_tariff_label')}
-              value={tariff ? `${formatRupiah(tariff)}/kWh` : t('common_not_configured')}
+              value={tariff ? `${formatCurrency(tariff, currency)}/kWh` : t('common_not_configured')}
               onPress={() => openSheet('tariff')}
             />
             <SettingRow
@@ -643,7 +713,7 @@ export function SettingsScreen({
             <Text style={styles.bodyText}>{t('settings_share_body')}</Text>
             <View style={styles.qrNotice}>
               <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
-              <Text style={styles.qrNoticeText}>{QR_WARNING}</Text>
+              <Text style={styles.qrNoticeText}>{qrWarning}</Text>
             </View>
             <Button
               label={t('settings_share_button')}
@@ -992,7 +1062,7 @@ export function SettingsScreen({
         onClose={closeSheet}
         onSave={saveTariff}
       >
-        <Text style={styles.label}>{t('settings_tariff_per_kwh_label')}</Text>
+        <Text style={styles.label}>{`${t('settings_tariff_per_kwh_label')} (${currency})`}</Text>
         <SheetInput
           value={tariffDraft}
           onChangeText={setTariffDraft}
@@ -1021,6 +1091,82 @@ export function SettingsScreen({
         />
         {vaError ? <Text style={styles.fieldError}>{vaError}</Text> : null}
       </EditSheet>
+
+      <PickerSheet
+        visible={sheet === 'language'}
+        title={t('settings_language_label')}
+        subtitle={t('settings_language_sheet_subtitle')}
+        onClose={closeSheet}
+      >
+        {LOCALE_OPTIONS.map((option) => {
+          const active = option.code === locale;
+          return (
+            <Pressable
+              key={option.code}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                closeSheet();
+                onChangeLocale(option.code);
+              }}
+              style={({ pressed }) => [
+                styles.optionRow,
+                active && styles.optionRowActive,
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>
+                {option.label}
+              </Text>
+              <Text style={styles.optionCode}>{option.code}</Text>
+              {active ? <Check size={18} color={colors.text} strokeWidth={2.4} /> : null}
+            </Pressable>
+          );
+        })}
+      </PickerSheet>
+
+      <PickerSheet
+        visible={sheet === 'currency'}
+        title={t('settings_currency_label')}
+        subtitle={t('settings_currency_sheet_subtitle')}
+        onClose={closeSheet}
+        searchValue={currencySearch}
+        onSearchChange={setCurrencySearch}
+        searchPlaceholder={t('settings_currency_search_placeholder')}
+      >
+        {filteredCurrencies.map((code) => {
+          const active = code === currency;
+          const name = currencyNames.get(code) ?? code;
+          return (
+            <Pressable
+              key={code}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                closeSheet();
+                onUpdatePreferences({ currency: code });
+              }}
+              style={({ pressed }) => [
+                styles.optionRow,
+                active && styles.optionRowActive,
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={styles.flex}>
+                <View style={styles.optionHead}>
+                  <Coins size={15} color={colors.muted} strokeWidth={2} />
+                  <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>{code}</Text>
+                </View>
+                <Text style={styles.optionSub} numberOfLines={1}>
+                  {name} • {formatCurrency(1234.5, code)}
+                </Text>
+              </View>
+              {active ? <Check size={18} color={colors.text} strokeWidth={2.4} /> : null}
+            </Pressable>
+          );
+        })}
+        {filteredCurrencies.length === 0 ? <Text style={styles.optionSub}>—</Text> : null}
+      </PickerSheet>
 
       <QrScannerModal
         visible={scannerOpen}
@@ -1130,6 +1276,49 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginTop: -spacing.xs,
+  },
+  optionRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+  },
+  optionRowActive: {
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceHigher,
+  },
+  optionTitle: {
+    color: colors.text,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  optionTitleActive: {
+    color: colors.text,
+  },
+  optionCode: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginLeft: 'auto',
+  },
+  optionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  optionSub: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   energyNote: {
     color: colors.muted,

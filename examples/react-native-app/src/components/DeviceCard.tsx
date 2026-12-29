@@ -4,7 +4,7 @@ import { Power } from 'lucide-react-native';
 import type { PairedDevice } from '../types';
 import { DeviceGlyph } from '../icons';
 import { colors, radii, shadows, silverGradient, spacing } from '../theme';
-import { formatRupiah } from '../format';
+import { formatCurrency } from '../format';
 import { roomLabel, t } from '../i18n';
 import {
   devicePowerState,
@@ -20,6 +20,7 @@ export function DeviceCard({
   connected,
   width,
   costToday,
+  currency,
   onPress,
   onToggle,
 }: {
@@ -28,6 +29,7 @@ export function DeviceCard({
   connected: boolean;
   width: number;
   costToday?: number;
+  currency: string;
   onPress: () => void;
   onToggle: () => void;
 }) {
@@ -137,7 +139,7 @@ export function DeviceCard({
       </View>
       {costToday !== undefined ? (
         <Text style={styles.cost} numberOfLines={1}>
-          {t('device_cost_today', { cost: formatRupiah(costToday) })}
+          {t('device_cost_today', { cost: formatCurrency(costToday, currency) })}
         </Text>
       ) : null}
     </Pressable>

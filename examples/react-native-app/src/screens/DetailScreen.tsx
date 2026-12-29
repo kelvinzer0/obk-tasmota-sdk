@@ -44,21 +44,22 @@ import {
 import {
   describeSchedule,
   formatCountdown,
+  formatCurrency,
   formatRelativeTime,
-  formatRupiah,
 } from '../format';
+import { normalizeCurrencyCode } from '../currency';
 import { Button, Card, Chip, Input, Pill, SettingRow } from '../components/ui';
 import { EditSheet, SheetInput } from '../components/EditSheet';
 import { Pager } from '../components/Pager';
 import { useNow } from '../useNow';
-import { roomLabel, t, weekdayLabel } from '../i18n';
+import { roomLabel, t, useLocale, weekdayLabel } from '../i18n';
 
 const TIMER_PRESETS = [5, 15, 30, 60, 120];
-const POWER_ON_STATES: { value: PowerOnState; label: string; hint: string }[] = [
-  { value: '0', label: t('power_on_off_label'), hint: t('power_on_off_hint') },
-  { value: '1', label: t('power_on_on_label'), hint: t('power_on_on_hint') },
-  { value: '2', label: t('power_on_toggle_label'), hint: t('power_on_toggle_hint') },
-  { value: '3', label: t('power_on_last_label'), hint: t('power_on_last_hint') },
+const POWER_ON_STATES: { value: PowerOnState; labelKey: string; hintKey: string }[] = [
+  { value: '0', labelKey: 'power_on_off_label', hintKey: 'power_on_off_hint' },
+  { value: '1', labelKey: 'power_on_on_label', hintKey: 'power_on_on_hint' },
+  { value: '2', labelKey: 'power_on_toggle_label', hintKey: 'power_on_toggle_hint' },
+  { value: '3', labelKey: 'power_on_last_label', hintKey: 'power_on_last_hint' },
 ];
 
 const safeHaptic = async (style = Haptics.ImpactFeedbackStyle.Medium) => {
@@ -200,6 +201,7 @@ export function DetailScreen({
     setChartMode('daily');
   }, [meta.topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const locale = useLocale();
   const metrics = useMemo(() => getDeviceMetrics(device), [device]);
   const deviceClock = useMemo(() => getDeviceClock(device), [device]);
   const powerText = metrics.hasPower
@@ -210,6 +212,7 @@ export function DetailScreen({
   const unresponsive = Boolean(device?.powerUnresponsive?.[channel]);
   const offline = !connected || !device || device.online === false;
   const tariff = config.preferences.tariffPerKwh;
+  const currency = normalizeCurrencyCode(config.preferences.currency);
   const deviceSchedules = schedules.filter((item) => item.deviceTopic === meta.topic);
   const deviceTimers = timers.filter((item) => item.deviceTopic === meta.topic);
   const activeTimer = [...deviceTimers].sort((a, b) => a.endsAt - b.endsAt)[0];
@@ -289,6 +292,7 @@ export function DetailScreen({
     metrics.energyClockValid,
     deviceClock.valid,
     deviceClock.date,
+    locale,
   ]);
 
   const updateChannelPower = () => {
@@ -559,11 +563,11 @@ export function DetailScreen({
                     {t('detail_chart_cost', {
                       today:
                         metricsValues.todayValue !== undefined
-                          ? formatRupiah(metricsValues.todayValue * tariff)
+                          ? formatCurrency(metricsValues.todayValue * tariff, currency)
                           : '-',
                       month:
                         metricsValues.monthTotal !== undefined
-                          ? formatRupiah(metricsValues.monthTotal * tariff)
+                          ? formatCurrency(metricsValues.monthTotal * tariff, currency)
                           : '-',
                     })}
                   </Text>
@@ -755,7 +759,7 @@ export function DetailScreen({
               {POWER_ON_STATES.map((item) => (
                 <Chip
                   key={item.value}
-                  label={item.label}
+                  label={t(item.labelKey)}
                   active={powerOnState === item.value}
                   onPress={() => {
                     setPowerOnState(item.value);
@@ -767,7 +771,10 @@ export function DetailScreen({
               ))}
             </View>
             <Text style={styles.advHint}>
-              {POWER_ON_STATES.find((item) => item.value === powerOnState)?.hint}
+              {(() => {
+                const current = POWER_ON_STATES.find((item) => item.value === powerOnState);
+                return current ? t(current.hintKey) : '';
+              })()}
             </Text>
 
             <View style={styles.divider} />

@@ -14,15 +14,15 @@ export const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] 
 
 export type DeviceIconKey = 'switch' | 'plug' | 'light' | 'freezer' | 'ac' | 'sensor' | 'tv' | 'other';
 
-export const ICON_OPTIONS: { key: DeviceIconKey; label: string }[] = [
-  { key: 'switch', label: t('icon_switch') },
-  { key: 'plug', label: t('icon_plug') },
-  { key: 'light', label: t('icon_light') },
-  { key: 'freezer', label: t('icon_freezer') },
-  { key: 'ac', label: t('icon_ac') },
-  { key: 'tv', label: t('icon_tv') },
-  { key: 'sensor', label: t('icon_sensor') },
-  { key: 'other', label: t('icon_other') },
+export const ICON_OPTIONS: { key: DeviceIconKey }[] = [
+  { key: 'switch' },
+  { key: 'plug' },
+  { key: 'light' },
+  { key: 'freezer' },
+  { key: 'ac' },
+  { key: 'tv' },
+  { key: 'sensor' },
+  { key: 'other' },
 ];
 
 export type PowerOnState = '0' | '1' | '2' | '3';
@@ -129,8 +129,10 @@ export interface EnergyPoint {
 }
 
 export interface AppPreferences {
-  /** Tarif listrik dalam Rupiah per kWh (opsional). */
+  /** Tarif listrik per kWh dalam mata uang pilihan (opsional). */
   tariffPerKwh?: number;
+  /** Kode mata uang ISO 4217 untuk tarif & estimasi biaya (default IDR). */
+  currency?: string;
   /** Batas daya rumah dalam VA untuk peringatan perkiraan (opsional). */
   powerLimitVa?: number;
 }

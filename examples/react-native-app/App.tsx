@@ -50,7 +50,14 @@ import { DetailScreen } from './src/screens/DetailScreen';
 import { AutomationScreen } from './src/screens/AutomationScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { colors, radii, shadows, spacing } from './src/theme';
-import { roomLabel, t } from './src/i18n';
+import {
+  changeLocale,
+  loadSavedLocale,
+  roomLabel,
+  t,
+  useLocale,
+  type SupportedLocale,
+} from './src/i18n';
 
 const seed = {
   brokerUrl: defaultBrokerUrl,
@@ -73,6 +80,7 @@ export default function App() {
 }
 
 function AppShell() {
+  useLocale();
   const insets = useSafeAreaInsets();
   const [config, setConfig] = useState<AppConfig>(() => defaultConfig(seed));
   const [hydrated, setHydrated] = useState(false);
@@ -153,14 +161,16 @@ function AppShell() {
     [],
   );
 
-  // Muat konfigurasi lokal sekali saat aplikasi dibuka.
+  // Muat bahasa lalu konfigurasi tersimpan sekali saat aplikasi dibuka.
   useEffect(() => {
     let cancelled = false;
-    void loadConfig(seed).then((loaded) => {
-      if (cancelled) return;
-      setConfig(loaded);
-      setHydrated(true);
-    });
+    void loadSavedLocale()
+      .then(() => loadConfig(seed))
+      .then((loaded) => {
+        if (cancelled) return;
+        setConfig(loaded);
+        setHydrated(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -979,8 +989,17 @@ function AppShell() {
         const next = { ...prev.preferences, ...patch };
         if (next.tariffPerKwh === undefined) delete next.tariffPerKwh;
         if (next.powerLimitVa === undefined) delete next.powerLimitVa;
+        if (next.currency === undefined) delete next.currency;
         return { ...prev, preferences: next };
       });
+      showToast(t('toast_settings_saved'), 'success');
+    },
+    [showToast],
+  );
+
+  const handleChangeLocale = useCallback(
+    (next: SupportedLocale) => {
+      changeLocale(next);
       showToast(t('toast_settings_saved'), 'success');
     },
     [showToast],
@@ -1116,6 +1135,7 @@ function AppShell() {
                   onDisconnect={handleDisconnect}
                   onUpdateHouseName={handleUpdateHouseName}
                   onUpdatePreferences={handleUpdatePreferences}
+                  onChangeLocale={handleChangeLocale}
                   onShowQr={() => setQrOpen(true)}
                   onRestoreConfig={handleRestoreConfig}
                   onResetAll={handleResetAll}

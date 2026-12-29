@@ -28,6 +28,7 @@ import {
   stateTone,
 } from '../metrics';
 import { timeGreeting } from '../format';
+import { normalizeCurrencyCode } from '../currency';
 import { roomLabel, t } from '../i18n';
 import type { WeatherSummary } from '../weather';
 
@@ -125,6 +126,7 @@ export function HomeScreen({
   const vaRatio = powerLimitVa > 0 ? monitoredVA / powerLimitVa : 0;
   const vaWarning = powerLimitVa > 0 && vaRatio >= 0.8;
   const tariffPerKwh = config.preferences.tariffPerKwh ?? 0;
+  const currency = normalizeCurrencyCode(config.preferences.currency);
   const todayKey = dateKey(new Date());
   const costTodayFor = (meta: PairedDevice): number | undefined => {
     if (!tariffPerKwh) return undefined;
@@ -187,7 +189,7 @@ export function HomeScreen({
           <View style={styles.weatherRow}>
             <WeatherGlyph kind={weather.icon} size={16} color={colors.muted} />
             <Text style={styles.weatherText} numberOfLines={1}>
-              {weather.label}
+              {t(weather.labelKey)}
               {weatherTemp ? ` • ${weatherTemp}` : ''}
             </Text>
           </View>
@@ -345,6 +347,7 @@ export function HomeScreen({
                     connected={connected}
                     width={cardWidth}
                     costToday={costTodayFor(meta)}
+                    currency={currency}
                     onPress={() => onOpenDevice(meta.topic)}
                     onToggle={() => toggleDevice(meta)}
                   />
@@ -371,6 +374,7 @@ export function HomeScreen({
               connected={connected}
               width={cardWidth}
               costToday={costTodayFor(meta)}
+              currency={currency}
               onPress={() => onOpenDevice(meta.topic)}
               onToggle={() => toggleDevice(meta)}
             />

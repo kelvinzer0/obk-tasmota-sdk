@@ -1,4 +1,6 @@
-import { localeTag, t, weekdayLabel } from './i18n';
+import { dinero, toDecimal } from 'dinero.js';
+import { getCurrency } from './currency';
+import { getLocaleTag, t, weekdayLabel } from './i18n';
 import {
   WEEKDAY_LABELS,
   type AutomationAction,
@@ -115,7 +117,7 @@ export function formatRelativeTime(timestamp?: number): string {
   if (diff < 60_000) return t('relative_just_now');
   if (diff < 3_600_000) return t('relative_minutes_ago', { count: Math.floor(diff / 60_000) });
   if (diff < 86_400_000) return t('relative_hours_ago', { count: Math.floor(diff / 3_600_000) });
-  return new Date(timestamp).toLocaleString(localeTag, {
+  return new Date(timestamp).toLocaleString(getLocaleTag(), {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -131,8 +133,30 @@ export function timeGreeting(date = new Date()): string {
   return t('greeting_night');
 }
 
-export function formatRupiah(amount: number): string {
-  if (!Number.isFinite(amount)) return 'Rp 0';
-  const rounded = Math.round(Math.max(0, amount));
-  return `Rp ${String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+export function formatCurrency(amount: number, currencyCode?: string | null): string {
+  const currency = getCurrency(currencyCode);
+  const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  let value = safeAmount;
+  try {
+    // Dinero.js handles ISO minor-unit scaling for decimal currencies. A few
+    // currencies use non-decimal minor units (MGA, MRU); Intl formats them directly.
+    if (currency.base === 10) {
+      const money = dinero({
+        amount: Math.round(safeAmount * 10 ** currency.exponent),
+        currency,
+      });
+      value = Number(toDecimal(money));
+    }
+  } catch {
+    value = safeAmount;
+  }
+  try {
+    return new Intl.NumberFormat(getLocaleTag(), {
+      style: 'currency',
+      currency: currency.code,
+    }).format(value);
+  } catch {
+    const digits = currency.base === 10 ? currency.exponent : 2;
+    return `${currency.code} ${value.toFixed(digits)}`;
+  }
 }
