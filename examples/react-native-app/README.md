@@ -77,7 +77,7 @@ Workflow `.github/workflows/crowdin.yml` berjalan saat `en.json`, `crowdin.yml`,
 berubah di `main`, serta terjadwal harian dan bisa dijalankan manual:
 
 - Mengunggah `en.json` sebagai source Crowdin.
-- Mengunduh terjemahan Crowdin ke `id.json` dan membuka/memperbarui PR di branch
+- Mengunduh terjemahan target `id` dari Crowdin ke `id.json` dan membuka/memperbarui PR di branch
   `l10n_crowdin_translations`.
 - `workflow_dispatch` menyediakan input `upload_translations` untuk seed/unggah awal `id.json` yang
   sudah ada ke Crowdin sebelum sinkronisasi berikutnya. Untuk operasi normal biarkan opsi ini mati
