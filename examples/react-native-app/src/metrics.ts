@@ -215,10 +215,20 @@ export function getDeviceMetrics(device?: DeviceView): DeviceMetrics {
     }
     return undefined;
   };
+  // Topik live OpenBeken (<topic>/current/get, <topic>/power/get, ...) ada di values
+  // dan harus menang atas snapshot Status 8/SENSOR yang bisa tertinggal.
+  const liveSources = [device.values, device.sensors, device.telemetry].filter(Boolean);
+  const pickLive = (aliases: string[]) => {
+    for (const source of liveSources) {
+      const n = findNumeric(source, aliases);
+      if (n !== undefined) return n;
+    }
+    return undefined;
+  };
 
-  const power = pick(['power', 'powerw', 'watt', 'watts', 'activepower', 'realpower', 'apower']);
-  const voltage = pick(['voltage', 'volt', 'voltagev']);
-  let current = pick(['current', 'ampere', 'amp', 'currenta']);
+  const power = pickLive(['power', 'powerw', 'watt', 'watts', 'activepower', 'realpower', 'apower']);
+  const voltage = pickLive(['voltage', 'volt', 'voltagev']);
+  let current = pickLive(['current', 'ampere', 'amp', 'currenta']);
   // Sebagian firmware melaporkan arus dalam mA.
   if (current !== undefined && current > 100) current = current / 1000;
 

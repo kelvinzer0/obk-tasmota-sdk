@@ -42,6 +42,8 @@ interface DeviceEntry {
   ntpInFlight?: boolean;
   ntpLastAttemptAt?: number;
   ntpVerifyTimers?: ReturnType<typeof setTimeout>[];
+  /** Referensi sensors hasil merge Status 8, untuk membedakan dari tele/SENSOR. */
+  statusSensors?: Record<string, unknown>;
 }
 
 const clearNtpVerifyTimers = (entry: DeviceEntry) => {
@@ -299,17 +301,23 @@ export function useTasmotaDevices() {
           previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
             ? (previousSensors.ENERGY as Record<string, unknown>)
             : {};
-        // Status 8 yang lebih baru boleh menimpa kWh lama. Nilai live (watt/volt/ampere)
-        // dari telemetry/SENSOR tetap dipertahankan bila sudah ada.
+        const previousFromStatus = entry.statusSensors === previousSensors;
+        // Status 8 yang lebih baru boleh menimpa kWh lama. Nilai live dari tele/SENSOR
+        // tetap dipertahankan bila sudah ada, tetapi hasil merge Status 8 sebelumnya
+        // tidak boleh mengunci nilai live (mis. Current=0 saat beban mati).
         const mergedEnergy: Record<string, unknown> = { ...previousEnergy, ...(energy ?? {}) };
-        for (const [key, value] of Object.entries(previousEnergy)) {
-          if (isLiveEnergyField(key)) mergedEnergy[key] = value;
+        if (!previousFromStatus) {
+          for (const [key, value] of Object.entries(previousEnergy)) {
+            if (isLiveEnergyField(key)) mergedEnergy[key] = value;
+          }
         }
-        entry.device.state.sensors = {
+        const nextSensors: Record<string, unknown> = {
           ...previousSensors,
           ...(time ? { Time: time } : {}),
           ...(Object.keys(mergedEnergy).length > 0 ? { ENERGY: mergedEnergy } : {}),
         };
+        entry.device.state.sensors = nextSensors;
+        entry.statusSensors = nextSensors;
         setDevices((prev) => ({
           ...prev,
           [topic]: {
