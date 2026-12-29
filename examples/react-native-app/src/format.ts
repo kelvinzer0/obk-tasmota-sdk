@@ -111,18 +111,6 @@ export function timeGreeting(date = new Date()): string {
   return 'Selamat malam';
 }
 
-export function localWeatherSummary(tempC?: number): {
-  icon: 'sun' | 'moon';
-  label: string;
-  temp: string | null;
-} {
-  const hour = new Date().getHours();
-  const icon = hour >= 6 && hour < 18 ? 'sun' : 'moon';
-  const label = hour >= 6 && hour < 18 ? 'Cerah berawan' : 'Malam cerah';
-  const temp = tempC !== undefined ? `${Math.round(tempC)}°C` : null;
-  return { icon, label, temp };
-}
-
 
 export function formatRupiah(amount: number): string {
   if (!Number.isFinite(amount)) return 'Rp 0';

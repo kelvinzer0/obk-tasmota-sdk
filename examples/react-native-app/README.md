@@ -16,9 +16,10 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   menolak koneksi anonim.
 - **Pairing 2 langkah** — pilih perangkat hasil discovery berdasarkan topic, lalu isi nama,
   ruangan, dan ikon, kemudian tekan **Selesai**.
-- **Beranda** — nama rumah, sapaan + jam, cuaca/suhu lokal (fallback tanpa API key), total daya
-  aktif, tab ruangan horizontal, dan kartu perangkat 2 kolom dengan status live
-  (`Nyala • 45W` / `Mati` / `Offline`) serta toggle cepat.
+- **Beranda** — nama rumah, sapaan + jam, cuaca terkini berdasarkan koordinat pengguna
+  (Open-Meteo tanpa API key, butuh izin lokasi; fallback ke suhu sensor bila lokasi/jaringan tidak
+  tersedia), total daya aktif, tab ruangan horizontal, dan kartu perangkat 2 kolom dengan status
+  live (`Nyala • 45W` / `Mati` / `Offline`) serta toggle cepat.
 - **Optimistic UI** — tombol langsung berubah dan mengirim perintah MQTT; jika perangkat tidak
   mengonfirmasi dalam **5 detik**, status otomatis di-rollback dan ditampilkan **Tidak merespons**.
 - **Detail perangkat** — tombol daya besar dengan gradien perak saat menyala + haptic feedback,
@@ -250,6 +251,8 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
   rollback 5 detik, refresh `Status 8` saat tersambung/AppState `active`, auto-konfigurasi NTP
   untuk jam belum sinkron, timer firmware Tasmota/OpenBeken.
 - `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
+- `src/useWeather.ts` / `src/weather.ts` — izin lokasi foreground, pengambilan koordinat pengguna,
+  dan pemetaan kode cuaca WMO Open-Meteo ke ikon/label Bahasa Indonesia.
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).
 - `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.

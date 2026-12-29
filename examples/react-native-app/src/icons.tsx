@@ -1,6 +1,14 @@
 import {
   AirVent,
   Clapperboard,
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudMoon,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
   DoorClosed,
   House,
   Lamp,
@@ -19,6 +27,7 @@ import {
 } from 'lucide-react-native';
 import { colors } from './theme';
 import type { DeviceIconKey } from './types';
+import type { WeatherIconKind } from './weather';
 
 /**
  * Scene emoji remain the persisted key so older saved scenes keep working,
@@ -92,15 +101,28 @@ export function DeviceIcon({ icon, size = 20, color = colors.text }: { icon: Dev
   return <DeviceGlyph icon={icon} size={size} color={color} />;
 }
 
+export const weatherIcons: Record<WeatherIconKind, LucideIcon> = {
+  sun: Sun,
+  moon: Moon,
+  cloud: Cloud,
+  'partly-cloudy-day': CloudSun,
+  'partly-cloudy-night': CloudMoon,
+  rain: CloudRain,
+  drizzle: CloudDrizzle,
+  snow: CloudSnow,
+  storm: CloudLightning,
+  fog: CloudFog,
+};
+
 export function WeatherGlyph({
   kind,
   size = 18,
   color = colors.muted,
 }: {
-  kind: 'sun' | 'moon';
+  kind: WeatherIconKind;
   size?: number;
   color?: string;
 }) {
-  const Icon = kind === 'sun' ? Sun : Moon;
+  const Icon = weatherIcons[kind] ?? Cloud;
   return <Icon size={size} color={color} strokeWidth={2} />;
 }

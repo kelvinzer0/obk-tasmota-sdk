@@ -24,6 +24,8 @@
         "INTERNET",
         "ACCESS_NETWORK_STATE",
         "ACCESS_WIFI_STATE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
@@ -47,7 +49,13 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan Rumah Pintar mengakses lokasi untuk perkiraan cuaca di sekitar Anda."
+        }
+      ]
     ]
   }
 }

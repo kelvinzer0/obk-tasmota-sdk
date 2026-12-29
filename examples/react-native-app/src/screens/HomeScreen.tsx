@@ -27,12 +27,14 @@ import {
   getDeviceMetrics,
   stateTone,
 } from '../metrics';
-import { localWeatherSummary, timeGreeting } from '../format';
+import { timeGreeting } from '../format';
+import type { WeatherSummary } from '../weather';
 
 export function HomeScreen({
   config,
   liveDevices,
   status,
+  weather,
   onOpenDiscovery,
   onOpenDevice,
   onToggleDevice,
@@ -44,6 +46,7 @@ export function HomeScreen({
   config: AppConfig;
   liveDevices: Record<string, DeviceView>;
   status: ConnectionStatus;
+  weather: WeatherSummary;
   onOpenDiscovery: () => void;
   onOpenDevice: (topic: string) => void;
   onToggleDevice: (topic: string) => void;
@@ -151,7 +154,7 @@ export function HomeScreen({
     }
     return undefined;
   }, [config.devices, liveDevices]);
-  const weather = localWeatherSummary(sensorTemp);
+  const weatherTemp = weather.temp ?? (sensorTemp !== undefined ? `${Math.round(sensorTemp)}°C` : null);
 
   const cardWidth = Math.max(140, (width - 32 - 12) / 2);
 
@@ -184,7 +187,7 @@ export function HomeScreen({
             <WeatherGlyph kind={weather.icon} size={16} color={colors.muted} />
             <Text style={styles.weatherText} numberOfLines={1}>
               {weather.label}
-              {weather.temp ? ` • ${weather.temp}` : ''}
+              {weatherTemp ? ` • ${weatherTemp}` : ''}
             </Text>
           </View>
         </View>

@@ -34,6 +34,7 @@ import {
 } from './src/metrics';
 import { configureNotifications, ensureNotificationPermission, sendLocalNotification } from './src/notifications';
 import { useTasmotaDevices } from './src/useTasmotaDevices';
+import { useWeather } from './src/useWeather';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { AuthModal } from './src/components/AuthModal';
 import { DiscoveryModal } from './src/components/DiscoveryModal';
@@ -111,6 +112,7 @@ function AppShell() {
     programCountdownTimer,
     cancelCountdownTimer,
   } = useTasmotaDevices();
+  const weather = useWeather(hydrated);
 
   const configRef = useRef(config);
   const liveRef = useRef(liveDevices);
@@ -1059,6 +1061,7 @@ function AppShell() {
                   config={config}
                   liveDevices={liveDevices}
                   status={status}
+                  weather={weather}
                   onOpenDiscovery={openDiscovery}
                   onOpenDevice={(topic) => setDetailTopic(topic)}
                   onToggleDevice={toggleDeviceOptimistic}
