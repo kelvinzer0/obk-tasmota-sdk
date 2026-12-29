@@ -51,7 +51,7 @@ UI aplikasi tersedia dalam **31 bahasa** yang dibundel sebagai katalog JSON data
 `ko`, `nl`, `no`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sr`, `sv-SE`, `tr`, `uk`, `vi`, `zh-CN`,
 `zh-TW`.
 
-Semua katalog memiliki 647 kunci yang sama dengan sumber `en.json` (termasuk placeholder
+Semua katalog memiliki 650 kunci yang sama dengan sumber `en.json` (termasuk placeholder
 `%{name}`). Saat runtime, `src/i18n/index.ts` memakai `expo-localization` untuk mendeteksi locale
 perangkat (dengan alias seperti `in`→`id`, `iw`→`he`, `nb`/`nn`→`no`, serta pemetaan region untuk
 `pt-BR`/`pt-PT` dan `zh-CN`/`zh-TW`), lalu jatuh kembali ke English bila tidak dikenali.
