@@ -1,4 +1,5 @@
 import type { Firmware } from 'obk-tasmota-mqtt';
+import { t } from './i18n';
 
 export const ROOMS = [
   'Ruang Tamu',
@@ -14,14 +15,14 @@ export const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] 
 export type DeviceIconKey = 'switch' | 'plug' | 'light' | 'freezer' | 'ac' | 'sensor' | 'tv' | 'other';
 
 export const ICON_OPTIONS: { key: DeviceIconKey; label: string }[] = [
-  { key: 'switch', label: 'Saklar' },
-  { key: 'plug', label: 'Stopkontak' },
-  { key: 'light', label: 'Lampu' },
-  { key: 'freezer', label: 'Pendingin' },
-  { key: 'ac', label: 'AC' },
-  { key: 'tv', label: 'TV' },
-  { key: 'sensor', label: 'Sensor' },
-  { key: 'other', label: 'Lainnya' },
+  { key: 'switch', label: t('icon_switch') },
+  { key: 'plug', label: t('icon_plug') },
+  { key: 'light', label: t('icon_light') },
+  { key: 'freezer', label: t('icon_freezer') },
+  { key: 'ac', label: t('icon_ac') },
+  { key: 'tv', label: t('icon_tv') },
+  { key: 'sensor', label: t('icon_sensor') },
+  { key: 'other', label: t('icon_other') },
 ];
 
 export type PowerOnState = '0' | '1' | '2' | '3';
@@ -158,7 +159,7 @@ export function defaultConfig(seed: {
 }): AppConfig {
   return {
     version: 1,
-    houseName: 'Rumah Saya',
+    houseName: t('default_house_name'),
     broker: {
       mode: 'local',
       url: seed.brokerUrl,
@@ -169,7 +170,7 @@ export function defaultConfig(seed: {
     scenes: [
       {
         id: 'scene_sleep',
-        name: 'Mode Tidur',
+        name: t('default_scene_sleep_name'),
         emoji: '🌙',
         actions: [{ deviceTopic: '*', action: 'OFF' }],
       },

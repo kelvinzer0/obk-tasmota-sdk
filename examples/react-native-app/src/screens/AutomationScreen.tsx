@@ -16,6 +16,7 @@ import { Button, Card, Pill, ToggleSwitch } from '../components/ui';
 import { Pager } from '../components/Pager';
 import { SceneGlyph } from '../icons';
 import { useNow } from '../useNow';
+import { t } from '../i18n';
 
 export function AutomationScreen({
   config,
@@ -59,8 +60,8 @@ export function AutomationScreen({
     action: () => void,
   ) => {
     Alert.alert(title, message, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: action },
+      { text: t('common_cancel'), style: 'cancel' },
+      { text: t('common_delete'), style: 'destructive', onPress: action },
     ]);
   };
 
@@ -68,7 +69,7 @@ export function AutomationScreen({
     <View key={schedule.id} style={styles.scheduleRow}>
       <View style={styles.timeBox}>
         <Text style={styles.timeText}>{schedule.time}</Text>
-        <Text style={styles.actionSmall}>{schedule.action === 'ON' ? 'Nyala' : 'Mati'}</Text>
+        <Text style={styles.actionSmall}>{schedule.action === 'ON' ? t('state_on') : t('state_off')}</Text>
       </View>
       <View style={styles.flex}>
         <Text style={styles.itemTitle} numberOfLines={1}>
@@ -79,10 +80,10 @@ export function AutomationScreen({
         </Text>
         <View style={styles.pillRow}>
           <Pill
-            label={schedule.firmwareStored ? 'Tersimpan di perangkat' : 'Lokal (app aktif)'}
+            label={schedule.firmwareStored ? t('schedule_firmware_stored') : t('schedule_local_active')}
             tone={schedule.firmwareStored ? 'success' : 'warn'}
           />
-          {!schedule.enabled ? <Pill label="Nonaktif" /> : null}
+          {!schedule.enabled ? <Pill label={t('schedule_disabled')} /> : null}
         </View>
       </View>
       {!schedule.firmwareStored ? (
@@ -93,11 +94,14 @@ export function AutomationScreen({
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Hapus jadwal"
+        accessibilityLabel={t('schedule_delete_a11y')}
         onPress={() =>
           confirmDelete(
-            'Hapus jadwal?',
-            `${schedule.time} untuk ${nameForTopic(config.devices, schedule.deviceTopic)} akan dihapus.`,
+            t('schedule_delete_title'),
+            t('schedule_delete_message', {
+              time: schedule.time,
+              device: nameForTopic(config.devices, schedule.deviceTopic),
+            }),
             () => onDeleteSchedule(schedule.id),
           )
         }
@@ -111,21 +115,21 @@ export function AutomationScreen({
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <Text style={styles.pageTitle}>Otomasi</Text>
-        <Text style={styles.pageSubtitle}>Jadwal rutin, timer, dan aturan Jika–Maka</Text>
+        <Text style={styles.pageTitle}>{t('automation_page_title')}</Text>
+        <Text style={styles.pageSubtitle}>{t('automation_page_subtitle')}</Text>
       </View>
 
       <Pager
-        tabs={['Skenario', 'Jadwal', 'Timer', 'Jika–Maka']}
+        tabs={[t('automation_tab_scenes'), t('automation_tab_schedules'), t('automation_tab_timers'), t('automation_tab_if_then')]}
       >
         <View>
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>Skenario Cepat</Text>
-              <Text style={styles.sectionSub}>Tap-to-Run untuk banyak perangkat sekaligus</Text>
+              <Text style={styles.sectionTitle}>{t('automation_quick_scenes_title')}</Text>
+              <Text style={styles.sectionSub}>{t('automation_quick_scenes_sub')}</Text>
             </View>
             <Button
-              label="Tambah"
+              label={t('common_add')}
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -134,7 +138,7 @@ export function AutomationScreen({
           </View>
           {config.scenes.length === 0 ? (
             <Card>
-              <Text style={styles.emptyText}>Belum ada skenario. Buat “Mode Tidur” atau “Mode Pergi”.</Text>
+              <Text style={styles.emptyText}>{t('automation_empty_scenes')}</Text>
             </Card>
           ) : (
             config.scenes.map((scene) => (
@@ -152,7 +156,7 @@ export function AutomationScreen({
                     </Text>
                   </View>
                   <Button
-                    label="Jalankan"
+                    label={t('common_run')}
                     tone="secondary"
                     compact
                     icon={<Play size={13} color={colors.text} strokeWidth={2.5} />}
@@ -161,19 +165,19 @@ export function AutomationScreen({
                 </View>
                 <View style={styles.itemActions}>
                   <Button
-                    label="Edit"
+                    label={t('common_edit')}
                     tone="secondary"
                     compact
                     icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
                     onPress={() => onEditScene(scene)}
                   />
                   <Button
-                    label="Hapus"
+                    label={t('common_delete')}
                     tone="danger"
                     compact
                     icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
                     onPress={() =>
-                      confirmDelete('Hapus skenario?', `${scene.name} akan dihapus.`, () =>
+                      confirmDelete(t('scene_delete_title'), t('scene_delete_message', { name: scene.name }), () =>
                         onDeleteScene(scene),
                       )
                     }
@@ -187,13 +191,11 @@ export function AutomationScreen({
         <View>
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>Jadwal Rutin</Text>
-              <Text style={styles.sectionSub}>
-                Tasmota menulis ke Timer firmware • OpenBeken disimpan lokal
-              </Text>
+              <Text style={styles.sectionTitle}>{t('automation_schedules_title')}</Text>
+              <Text style={styles.sectionSub}>{t('automation_schedules_sub')}</Text>
             </View>
             <Button
-              label="Tambah"
+              label={t('common_add')}
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -203,9 +205,7 @@ export function AutomationScreen({
           </View>
           {config.schedules.length === 0 ? (
             <Card>
-              <Text style={styles.emptyText}>
-                Belum ada jadwal. Tambahkan rutinitas seperti mematikan lampu pukul 22:00.
-              </Text>
+              <Text style={styles.emptyText}>{t('automation_empty_schedules')}</Text>
             </Card>
           ) : (
             <View style={styles.listGap}>{config.schedules.map(renderSchedule)}</View>
@@ -215,11 +215,11 @@ export function AutomationScreen({
         <View>
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>Timer Aktif</Text>
-              <Text style={styles.sectionSub}>Dijalankan di perangkat • aplikasi hanya menampilkan hitung mundur</Text>
+              <Text style={styles.sectionTitle}>{t('automation_timers_title')}</Text>
+              <Text style={styles.sectionSub}>{t('automation_timers_sub')}</Text>
             </View>
             <Button
-              label="Tambah"
+              label={t('common_add')}
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -229,16 +229,11 @@ export function AutomationScreen({
           </View>
           {activeTimers.length === 0 ? (
             <Card>
-              <Text style={styles.emptyText}>
-                Tidak ada timer berjalan. Tekan Tambah untuk memilih perangkat dan durasi.
-              </Text>
+              <Text style={styles.emptyText}>{t('automation_empty_timers')}</Text>
             </Card>
           ) : (
             <View style={styles.listGap}>
-              <Text style={styles.timerNote}>
-                Timer ditulis ke firmware perangkat dan tetap berjalan saat aplikasi ditutup. Jika
-                perangkat restart, timer dianggap hilang dan aplikasi akan memberi tahu.
-              </Text>
+              <Text style={styles.timerNote}>{t('automation_timer_note')}</Text>
               {activeTimers.map((timer) => {
                 const live = liveDevices[timer.deviceTopic];
                 return (
@@ -251,16 +246,26 @@ export function AutomationScreen({
                         {nameForTopic(config.devices, timer.deviceTopic)}
                       </Text>
                       <Text style={styles.itemSub}>
-                        {timer.action === 'ON' ? 'Menyalakan' : 'Mematikan'} • sisa{' '}
-                        {formatCountdown(timer.endsAt - now)}
+                        {t('timer_remaining', {
+                          action: timer.action === 'ON' ? t('timer_turning_on') : t('timer_turning_off'),
+                          time: formatCountdown(timer.endsAt - now),
+                        })}
                       </Text>
                       <Text style={styles.timerLive}>
-                        Status saat ini: {live ? (live.online === false ? 'Offline' : 'Terhubung') : 'Belum tersambung'}{' '}
-                        • {timer.firmwareStored ? `dijalankan firmware (channel ${timer.channel ?? 1})` : 'timer lokal lama'}
+                        {t('timer_current_status', {
+                          status: live
+                            ? live.online === false
+                              ? t('state_offline')
+                              : t('common_connected')
+                            : t('common_not_connected'),
+                          source: timer.firmwareStored
+                            ? t('timer_firmware_channel', { channel: timer.channel ?? 1 })
+                            : t('timer_local_legacy'),
+                        })}
                       </Text>
                     </View>
                     <Button
-                      label="Batalkan"
+                      label={t('common_cancel_timer')}
                       tone="danger"
                       compact
                       icon={<X size={14} color={colors.dangerText} strokeWidth={2.3} />}
@@ -276,13 +281,11 @@ export function AutomationScreen({
         <View>
           <View style={styles.sectionHead}>
             <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>Jika–Maka</Text>
-              <Text style={styles.sectionSub}>
-                Otomasi cerdas berdasarkan waktu, matahari, daya, status, atau deteksi selesai
-              </Text>
+              <Text style={styles.sectionTitle}>{t('automation_if_then_title')}</Text>
+              <Text style={styles.sectionSub}>{t('automation_if_then_sub')}</Text>
             </View>
             <Button
-              label="Tambah"
+              label={t('common_add')}
               tone="secondary"
               compact
               icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -292,10 +295,7 @@ export function AutomationScreen({
           </View>
           {config.automations.length === 0 ? (
             <Card>
-              <Text style={styles.emptyText}>
-                Belum ada aturan otomatis. Contoh: JIKA daya penanak nasi di bawah 5 W MAKA matikan
-                perangkat dan kirim notifikasi.
-              </Text>
+              <Text style={styles.emptyText}>{t('automation_empty_rules')}</Text>
             </Card>
           ) : (
             <View style={styles.listGap}>
@@ -317,26 +317,23 @@ export function AutomationScreen({
                     />
                   </View>
                   {rule.trigger.type === 'completion' ? (
-                    <Text style={styles.ruleCaveat}>
-                      Pemantauan selesai hanya berjalan saat aplikasi terbuka & terhubung. Untuk selalu
-                      aktif, gunakan rule di perangkat atau server kecil di sebelah broker.
-                    </Text>
+                    <Text style={styles.ruleCaveat}>{t('automation_completion_caveat')}</Text>
                   ) : null}
                   <View style={styles.itemActions}>
                     <Button
-                      label="Edit"
+                      label={t('common_edit')}
                       tone="secondary"
                       compact
                       icon={<Pencil size={14} color={colors.text} strokeWidth={2.1} />}
                       onPress={() => onEditAutomation(rule)}
                     />
                     <Button
-                      label="Hapus"
+                      label={t('common_delete')}
                       tone="danger"
                       compact
                       icon={<Trash2 size={14} color={colors.dangerText} strokeWidth={2.1} />}
                       onPress={() =>
-                        confirmDelete('Hapus otomasi?', `${rule.name} akan dihapus.`, () =>
+                        confirmDelete(t('automation_delete_title'), t('automation_delete_message', { name: rule.name }), () =>
                           onDeleteAutomation(rule),
                         )
                       }

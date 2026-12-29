@@ -50,6 +50,7 @@ import { DetailScreen } from './src/screens/DetailScreen';
 import { AutomationScreen } from './src/screens/AutomationScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { colors, radii, shadows, spacing } from './src/theme';
+import { roomLabel, t } from './src/i18n';
 
 const seed = {
   brokerUrl: defaultBrokerUrl,
@@ -214,7 +215,10 @@ function AppShell() {
       }).catch((err) => {
         attachedRef.current.delete(meta.topic);
         showToast(
-          `Gagal memasang ${meta.name}: ${err instanceof Error ? err.message : String(err)}`,
+          t('toast_attach_failed', {
+            name: meta.name,
+            error: err instanceof Error ? err.message : String(err),
+          }),
           'error',
         );
       });
@@ -282,13 +286,13 @@ function AppShell() {
         }
       }
       if (tasks.length === 0) {
-        showToast('Skenario ini belum memiliki perangkat target.', 'warn');
+        showToast(t('scene_no_targets'), 'warn');
         return;
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => undefined,
       );
-      showToast(`${scene.name} dijalankan`, 'success');
+      showToast(t('scene_run_success', { name: scene.name }), 'success');
       void Promise.all(tasks);
     },
     [applyDeviceAction, showToast],
@@ -302,8 +306,8 @@ function AppShell() {
         return;
       }
       void applyDeviceAction(rule.action.deviceTopic, rule.action.action, 1).then((ok) => {
-        if (ok) showToast(`${rule.name} dijalankan`, 'success');
-        else showToast(`Otomasi “${rule.name}” gagal dijalankan`, 'warn');
+        if (ok) showToast(t('automation_run_success', { name: rule.name }), 'success');
+        else showToast(t('automation_run_failed', { name: rule.name }), 'warn');
       });
     },
     [applyDeviceAction, showToast],
@@ -406,8 +410,16 @@ function AppShell() {
         const name =
           configRef.current.devices.find((d) => d.topic === schedule.deviceTopic)?.name ??
           schedule.deviceTopic;
-        if (ok) showToast(`${schedule.time} • ${name} ${schedule.action === 'ON' ? 'nyala' : 'mati'}`, 'success');
-        else showToast(`Jadwal ${schedule.time} gagal dijalankan untuk ${name}`, 'warn');
+        if (ok) {
+          showToast(
+            t('schedule_run_success', {
+              time: schedule.time,
+              name,
+              action: schedule.action === 'ON' ? t('state_on_lower') : t('state_off_lower'),
+            }),
+            'success',
+          );
+        } else showToast(t('schedule_run_failed', { time: schedule.time, name }), 'warn');
       });
     }
   }, [applyDeviceAction, showToast]);
@@ -449,10 +461,7 @@ function AppShell() {
             timer.deviceTopic,
         ),
       );
-      showToast(
-        `Timer selesai: ${[...names].join(', ')} (dijalankan di perangkat)`,
-        'info',
-      );
+      showToast(t('timer_finished', { names: [...names].join(', ') }), 'info');
     }, 1000);
     return () => clearInterval(id);
   }, [hydrated, showToast]);
@@ -495,10 +504,7 @@ function AppShell() {
         ...prev,
         timers: prev.timers.filter((timer) => !lost.has(timer.id)),
       }));
-      showToast(
-        `Perangkat restart: timer ${[...names].join(', ')} dianggap hilang dan dihapus dari daftar.`,
-        'warn',
-      );
+      showToast(t('timer_lost_restart', { names: [...names].join(', ') }), 'warn');
     }
   }, [liveDevices, hydrated, showToast]);
 
@@ -610,7 +616,7 @@ function AppShell() {
       firmware?: 'tasmota' | 'openbeken';
     }) => {
       if (configRef.current.devices.some((d) => d.topic === data.topic)) {
-        throw new Error('Perangkat dengan topic ini sudah terpasang');
+        throw new Error(t('device_already_paired'));
       }
       const paired: PairedDevice = {
         topic: data.topic,
@@ -633,7 +639,10 @@ function AppShell() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => undefined,
       );
-      showToast(`${paired.name} ditambahkan ke ${paired.room}`, 'success');
+      showToast(
+        t('device_added', { name: paired.name, room: roomLabel(paired.room) }),
+        'success',
+      );
     },
     [attach, showToast, status],
   );
@@ -669,7 +678,7 @@ function AppShell() {
           Object.entries(prev.energyHistory).filter(([key]) => key !== topic),
         ),
       }));
-      showToast('Perangkat dihapus dari aplikasi', 'info');
+      showToast(t('device_removed'), 'info');
     },
     [detach, showToast],
   );
@@ -684,11 +693,11 @@ function AppShell() {
             scene.id === editing.id ? { ...scene, ...data } : scene,
           ),
         }));
-        showToast('Skenario diperbarui', 'success');
+        showToast(t('scene_updated'), 'success');
       } else {
         const scene: Scene = { id: makeId('scene'), ...data };
         setConfig((prev) => ({ ...prev, scenes: [...prev.scenes, scene] }));
-        showToast('Skenario baru dibuat', 'success');
+        showToast(t('scene_created'), 'success');
       }
       setSceneModal({ visible: false, scene: null });
     },
@@ -698,7 +707,7 @@ function AppShell() {
   const deleteScene = useCallback(
     (scene: Scene) => {
       setConfig((prev) => ({ ...prev, scenes: prev.scenes.filter((s) => s.id !== scene.id) }));
-      showToast('Skenario dihapus', 'info');
+      showToast(t('scene_deleted'), 'info');
     },
     [showToast],
   );
@@ -735,12 +744,14 @@ function AppShell() {
             firmwareIndex = index;
           } else {
             showToast(
-              `Timer perangkat gagal ditulis (${result.error ?? 'tidak didukung'}); jadwal disimpan lokal.`,
+              t('schedule_firmware_failed', {
+                error: result.error ?? t('common_not_supported'),
+              }),
               'warn',
             );
           }
         } else {
-          showToast('Slot Timer Tasmota penuh (16). Jadwal disimpan lokal.', 'warn');
+          showToast(t('schedule_firmware_full'), 'warn');
         }
       }
 
@@ -758,9 +769,7 @@ function AppShell() {
       setConfig((prev) => ({ ...prev, schedules: [...prev.schedules, schedule] }));
       setScheduleModal({ visible: false });
       showToast(
-        firmwareStored
-          ? 'Jadwal disimpan di memori perangkat (Tasmota).'
-          : 'Jadwal disimpan lokal dan berjalan saat aplikasi terhubung.',
+        firmwareStored ? t('schedule_saved_firmware') : t('schedule_saved_local'),
         firmwareStored ? 'success' : 'info',
       );
     },
@@ -775,7 +784,7 @@ function AppShell() {
       if (schedule?.firmwareStored && schedule.firmwareIndex) {
         void clearFirmwareTimer(schedule.deviceTopic, schedule.firmwareIndex);
       }
-      showToast('Jadwal dihapus', 'info');
+      showToast(t('schedule_deleted'), 'info');
     },
     [clearFirmwareTimer, showToast],
   );
@@ -800,11 +809,11 @@ function AppShell() {
           ),
         }));
         delete automationRuntimeRef.current[editing.id];
-        showToast('Otomasi diperbarui', 'success');
+        showToast(t('automation_updated'), 'success');
       } else {
         const rule: AutomationRule = { id: makeId('automation'), enabled: true, ...data };
         setConfig((prev) => ({ ...prev, automations: [...prev.automations, rule] }));
-        showToast('Otomasi baru dibuat', 'success');
+        showToast(t('automation_created'), 'success');
       }
       if (data.action.type === 'notify') void ensureNotificationPermission();
       setAutomationModal({ visible: false, rule: null });
@@ -829,7 +838,7 @@ function AppShell() {
         automations: prev.automations.filter((a) => a.id !== rule.id),
       }));
       delete automationRuntimeRef.current[rule.id];
-      showToast('Otomasi dihapus', 'info');
+      showToast(t('automation_deleted'), 'info');
     },
     [showToast],
   );
@@ -856,7 +865,7 @@ function AppShell() {
             .filter((value): value is number => value !== undefined),
         });
         if (!result.ok) {
-          showToast(result.error ?? 'Timer gagal diprogram ke perangkat', 'error');
+          showToast(result.error ?? t('timer_program_failed_plain'), 'error');
           return false;
         }
         const timer: DeviceTimer = {
@@ -876,9 +885,12 @@ function AppShell() {
         setConfig((prev) => ({ ...prev, timers: [...prev.timers, timer] }));
         const name = configRef.current.devices.find((d) => d.topic === topic)?.name ?? topic;
         showToast(
-          `Timer ${minutes} menit ditulis ke perangkat: ${name} (channel ${channel}) akan ${
-            action === 'ON' ? 'menyala' : 'mati'
-          }`,
+          t('timer_scheduled_toast', {
+            minutes,
+            name,
+            channel,
+            action: action === 'ON' ? t('timer_will_on') : t('timer_will_off'),
+          }),
           'success',
         );
         return true;
@@ -900,7 +912,9 @@ function AppShell() {
           const result = await cancelCountdownTimer(timer);
           if (!result.ok) {
             showToast(
-              `Timer gagal dibatalkan di perangkat: ${result.error ?? 'tidak merespons'}`,
+              t('timer_cancel_failed', {
+                error: result.error ?? t('state_unresponsive'),
+              }),
               'error',
             );
             return;
@@ -908,7 +922,7 @@ function AppShell() {
         }
         setConfig((prev) => ({ ...prev, timers: prev.timers.filter((item) => item.id !== id) }));
         showToast(
-          timer.firmwareStored ? 'Timer dibatalkan di perangkat' : 'Timer dibatalkan',
+          timer.firmwareStored ? t('timer_canceled_firmware') : t('timer_canceled_local'),
           'info',
         );
       } finally {
@@ -928,11 +942,11 @@ function AppShell() {
       const result = await connect(broker.url, username, password);
       if (result.ok) {
         setAuthOpen(false);
-        showToast('Tersambung ke broker MQTT', 'success');
+        showToast(t('toast_broker_connected'), 'success');
       } else if (result.authRequired) {
-        showToast('Username atau password MQTT salah', 'error');
+        showToast(t('toast_auth_invalid'), 'error');
       } else {
-        showToast(result.error ?? 'Gagal tersambung', 'error');
+        showToast(result.error ?? t('toast_connect_failed'), 'error');
       }
     },
     [connect, showToast],
@@ -954,7 +968,7 @@ function AppShell() {
   const handleUpdateHouseName = useCallback(
     (name: string) => {
       setConfig((prev) => ({ ...prev, houseName: name }));
-      showToast('Nama rumah disimpan', 'success');
+      showToast(t('toast_house_name_saved'), 'success');
     },
     [showToast],
   );
@@ -967,7 +981,7 @@ function AppShell() {
         if (next.powerLimitVa === undefined) delete next.powerLimitVa;
         return { ...prev, preferences: next };
       });
-      showToast('Pengaturan disimpan', 'success');
+      showToast(t('toast_settings_saved'), 'success');
     },
     [showToast],
   );
@@ -982,12 +996,12 @@ function AppShell() {
       setConfig(next);
       if (next.broker.url.trim()) {
         const result = await connect(next.broker.url, next.broker.username, next.broker.password);
-        if (result.ok) showToast('Pengaturan dipulihkan & broker tersambung', 'success');
+        if (result.ok) showToast(t('toast_restore_connected'), 'success');
         else if (!result.authRequired) {
-          showToast(result.error ?? 'Broker dari backup gagal tersambung', 'error');
+          showToast(result.error ?? t('toast_restore_broker_failed'), 'error');
         }
       } else {
-        showToast('Pengaturan dipulihkan', 'success');
+        showToast(t('toast_restored'), 'success');
       }
     },
     [connect, disconnect, showToast],
@@ -1008,7 +1022,7 @@ function AppShell() {
     automationRuntimeRef.current = {};
     scheduleRuntimeRef.current = {};
     presenceRef.current = {};
-    showToast('Semua data lokal dihapus', 'info');
+    showToast(t('toast_reset_done'), 'info');
     if (fresh.broker.url.trim()) {
       void connect(fresh.broker.url, fresh.broker.username, fresh.broker.password);
     }
@@ -1032,7 +1046,7 @@ function AppShell() {
           <View style={styles.loading}>
             <House size={46} color={colors.silver} strokeWidth={1.6} />
             <ActivityIndicator color={colors.silver} size="large" />
-            <Text style={styles.loadingText}>Menyiapkan rumah Anda...</Text>
+            <Text style={styles.loadingText}>{t('loading_home')}</Text>
           </View>
         ) : detailMeta && detailTopic ? (
           <DetailScreen

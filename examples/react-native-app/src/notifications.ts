@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { t } from './i18n';
 
 let configured = false;
 
@@ -16,7 +17,7 @@ export function configureNotifications() {
   });
   if (Platform.OS === 'android') {
     void Notifications.setNotificationChannelAsync('smart-home', {
-      name: 'Rumah Pintar',
+      name: t('app_name'),
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],

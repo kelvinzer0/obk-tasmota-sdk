@@ -42,6 +42,53 @@ React Native (Expo managed + TypeScript) di atas SDK [`obk-tasmota-mqtt`](../../
   `lucide-react-native`; tidak ada emoji di UI (kunci emoji lama tetap tersimpan agar skenario
   lama tidak rusak).
 
+## Lokalisasi (English & Bahasa Indonesia)
+
+UI aplikasi tersedia dalam **English** (`en`, bahasa sumber Crowdin) dan **Bahasa Indonesia** (`id`).
+Katalog locale berupa JSON datar di:
+
+- `src/i18n/locales/en.json` — sumber utama di Crowdin.
+- `src/i18n/locales/id.json` — terjemahan Bahasa Indonesia.
+
+Saat runtime, `src/i18n/index.ts` memakai `expo-localization` untuk membaca locale perangkat:
+`id`/`in` memilih Bahasa Indonesia, sedangkan locale lain jatuh kembali ke English. Semua teks UI
+melalui `t()` dengan placeholder gaya `i18n-js` (`%{name}`); `roomLabel()`, `weekdayLabel()`, dan
+`iconLabel()` melokalkan tampilan tanpa mengubah data tersimpan.
+
+Kompatibilitas data lama tetap dijaga:
+
+- Nama ruangan bawaan yang tersimpan tetap memakai nilai kanonik (`Ruang Tamu`, `Kamar Tidur`, dst.)
+  dan hanya diterjemahkan saat ditampilkan.
+- Hari jadwal tetap disimpan sebagai kode hari (`0`–`6`), bukan teks terjemahan.
+- Kunci ikon/emoji skenario dan perangkat tidak berubah; label UI diambil lewat pemetaan locale.
+
+### Sinkronisasi Crowdin lewat CI
+
+Proyek Crowdin: <https://crowdin.com/project/openbeken-tasmota-sdk> (ID `967639`), dengan source
+language `en` dan target Bahasa Indonesia `id`. Pemetaan file ada di `crowdin.yml`:
+
+```yaml
+files:
+  - source: /examples/react-native-app/src/i18n/locales/en.json
+    translation: /examples/react-native-app/src/i18n/locales/%two_letters_code%.json
+```
+
+Workflow `.github/workflows/crowdin.yml` berjalan saat `en.json`, `crowdin.yml`, atau workflow
+berubah di `main`, serta terjadwal harian dan bisa dijalankan manual:
+
+- Mengunggah `en.json` sebagai source Crowdin.
+- Mengunduh terjemahan Crowdin ke `id.json` dan membuka/memperbarui PR di branch
+  `l10n_crowdin_translations`.
+- `workflow_dispatch` menyediakan input `upload_translations` untuk seed/unggah awal `id.json` yang
+  sudah ada ke Crowdin sebelum sinkronisasi berikutnya. Untuk operasi normal biarkan opsi ini mati
+  agar perubahan translator di Crowdin tidak tertimpa file repo lama.
+
+Workflow CI memakai ID proyek `967639` dan membutuhkan secret GitHub Actions
+`CROWDIN_PERSONAL_TOKEN`; **jangan** commit token atau file `.env`. Build APK (`android-apk.yml`) tidak
+mengambil data langsung dari Crowdin saat build — APK hanya mem-bundle file locale yang sudah
+di-commit di repo. Setelah PR terjemahan Crowdin digabung ke `main`, build APK berikutnya otomatis
+memakai katalog terbaru.
+
 ## Koneksi MQTT: TCP langsung vs WebSocket
 
 Aplikasi memakai `mqtt.js` + SDK `obk-tasmota-mqtt`. Di build Android (APK/dev build), protokol
@@ -252,7 +299,9 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
   untuk jam belum sinkron, timer firmware Tasmota/OpenBeken.
 - `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
 - `src/useWeather.ts` / `src/weather.ts` — izin lokasi foreground, pengambilan koordinat pengguna,
-  dan pemetaan kode cuaca WMO Open-Meteo ke ikon/label Bahasa Indonesia.
+  dan pemetaan kode cuaca WMO Open-Meteo ke ikon/label yang dilokalkan.
+- `src/i18n/index.ts` / `src/i18n/locales/{en,id}.json` — resolver locale perangkat, helper
+  terjemahan, dan katalog English/Indonesia yang disinkronkan lewat Crowdin CI.
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).
 - `src/screens/` — `HomeScreen`, `DetailScreen`, `AutomationScreen`, `SettingsScreen`.

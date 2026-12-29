@@ -29,8 +29,9 @@ import { Button, Card, Chip, Input, Pill, SettingRow, ToggleSwitch } from '../co
 import { Pager } from '../components/Pager';
 import { EditSheet, SheetInput } from '../components/EditSheet';
 import { QrScannerModal } from '../components/QrScannerModal';
+import { t } from '../i18n';
 
-const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
+const QR_WARNING = t('qr_warning');
 
 const PROTOCOLS: { key: BrokerProtocol; label: string; port: number }[] = [
   { key: 'mqtt', label: 'mqtt://', port: 1883 },
@@ -155,7 +156,11 @@ export function SettingsScreen({
   }, [error]);
 
   const connected = status === 'connected';
-  const statusLabel = connected ? 'Tersambung' : status === 'connecting' ? 'Menyambung' : 'Terputus';
+  const statusLabel = connected
+    ? t('settings_status_connected')
+    : status === 'connecting'
+      ? t('common_connecting')
+      : t('state_disconnected');
   const statusTone = connected ? 'success' : status === 'connecting' ? 'warn' : 'danger';
   const tariff = config.preferences.tariffPerKwh;
   const powerLimit = config.preferences.powerLimitVa;
@@ -197,7 +202,7 @@ export function SettingsScreen({
   const saveHouseName = () => {
     const next = houseDraft.trim();
     if (!next) {
-      setHouseError('Nama rumah tidak boleh kosong.');
+      setHouseError(t('settings_house_name_required'));
       return;
     }
     onUpdateHouseName(next);
@@ -210,16 +215,16 @@ export function SettingsScreen({
     const portNumber = Number(nextPort);
     let valid = true;
     if (!nextHost) {
-      setHostError('Host broker wajib diisi.');
+      setHostError(t('settings_host_required'));
       valid = false;
     } else if (/\s|\/|:\/\//.test(nextHost)) {
-      setHostError('Isi host saja tanpa mqtt:// atau garis miring.');
+      setHostError(t('settings_host_invalid'));
       valid = false;
     } else {
       setHostError(null);
     }
     if (!/^\d+$/.test(nextPort) || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
-      setPortError('Port harus angka 1–65535.');
+      setPortError(t('settings_port_invalid'));
       valid = false;
     } else {
       setPortError(null);
@@ -246,7 +251,7 @@ export function SettingsScreen({
     }
     const value = Number(raw);
     if (!Number.isFinite(value) || value <= 0) {
-      setTariffError('Tarif harus angka lebih dari 0.');
+      setTariffError(t('settings_tariff_invalid'));
       return;
     }
     onUpdatePreferences({ tariffPerKwh: value });
@@ -262,7 +267,7 @@ export function SettingsScreen({
     }
     const value = Number(raw);
     if (!/^\d+$/.test(raw) || !Number.isFinite(value) || value < 1 || value > 1_000_000) {
-      setVaError('Batas daya harus angka 1–1.000.000 VA.');
+      setVaError(t('settings_va_invalid'));
       return;
     }
     onUpdatePreferences({ powerLimitVa: Math.round(value) });
@@ -271,13 +276,13 @@ export function SettingsScreen({
 
   const connectBroker = async () => {
     if (!host.trim()) {
-      setBrokerMessage('Host broker belum diisi. Buka baris Server.');
+      setBrokerMessage(t('settings_broker_host_missing'));
       setBrokerMessageOk(false);
       return;
     }
     const portNumber = Number(port);
     if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
-      setBrokerMessage('Port broker harus angka 1–65535. Buka baris Server.');
+      setBrokerMessage(t('settings_broker_port_invalid'));
       setBrokerMessageOk(false);
       return;
     }
@@ -293,13 +298,13 @@ export function SettingsScreen({
     const result = await onSaveBroker(next);
     setConnecting(false);
     if (result.ok) {
-      setBrokerMessage('Tersambung ke broker MQTT.');
+      setBrokerMessage(t('settings_broker_connected'));
       setBrokerMessageOk(true);
     } else {
       if (result.authRequired) {
-        setAccountError('Username atau password MQTT salah. Ketuk baris Akun untuk memperbaiki.');
+        setAccountError(t('settings_broker_auth_invalid'));
       }
-      setBrokerMessage(result.error ?? 'Gagal tersambung ke broker MQTT.');
+      setBrokerMessage(result.error ?? t('settings_broker_connect_failed'));
       setBrokerMessageOk(false);
     }
   };
@@ -323,18 +328,18 @@ export function SettingsScreen({
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, {
           mimeType: 'application/json',
-          dialogTitle: 'Simpan / Bagikan file backup rumah',
+          dialogTitle: t('settings_backup_dialog_title'),
           UTI: 'public.json',
         });
         setBackupError(false);
-        setBackupMessage(`File ${filename} siap disimpan atau dibagikan.`);
+        setBackupMessage(t('settings_backup_file_ready', { filename }));
       } else {
         setBackupError(false);
-        setBackupMessage(`Berbagi file tidak tersedia di perangkat ini. File ada di ${file.uri}`);
+        setBackupMessage(t('settings_backup_share_unavailable', { uri: file.uri }));
       }
     } catch (err) {
       setBackupError(true);
-      setBackupMessage(err instanceof Error ? err.message : 'Gagal membuat file backup');
+      setBackupMessage(err instanceof Error ? err.message : t('settings_backup_create_failed'));
     } finally {
       setExportBusy(false);
     }
@@ -348,7 +353,7 @@ export function SettingsScreen({
       setPendingRestore(null);
       setPendingSource('');
       setBackupError(true);
-      setBackupMessage(err instanceof Error ? err.message : 'Backup tidak valid');
+      setBackupMessage(err instanceof Error ? err.message : t('settings_backup_invalid'));
       return;
     }
     setPendingRestore(parsed);
@@ -368,14 +373,14 @@ export function SettingsScreen({
       });
       if (result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset) throw new Error('File backup tidak ditemukan');
+      if (!asset) throw new Error(t('settings_backup_file_missing'));
       const file = new File(asset.uri);
       const text = await file.text();
-      processImportedText(text, asset.name ? `file ${asset.name}` : 'file');
+      processImportedText(text, asset.name ? t('settings_source_file', { name: asset.name }) : t('settings_source_generic_file'));
     } catch (err) {
       setPendingRestore(null);
       setBackupError(true);
-      setBackupMessage(err instanceof Error ? err.message : 'Gagal membaca file backup');
+      setBackupMessage(err instanceof Error ? err.message : t('settings_backup_read_failed'));
     } finally {
       setPickBusy(false);
     }
@@ -389,9 +394,9 @@ export function SettingsScreen({
       await onRestoreConfig(parsed);
       if (!parsed.broker.password) {
         Alert.alert(
-          'Password broker belum diisi',
-          'Backup tidak menyertakan password broker dan belum ada password tersimpan. Buka tab Broker → Akun untuk mengisinya.',
-          [{ text: 'Mengerti' }],
+          t('settings_backup_password_title'),
+          t('settings_backup_password_body'),
+          [{ text: t('common_understood') }],
         );
       }
       setPendingRestore(null);
@@ -399,13 +404,11 @@ export function SettingsScreen({
       setImportText('');
       setBackupError(false);
       setBackupMessage(
-        parsed.broker.password
-          ? 'Backup berhasil dipulihkan.'
-          : 'Backup berhasil dipulihkan. File tidak berisi password broker; isi di tab Broker jika diperlukan.',
+        parsed.broker.password ? t('settings_backup_restored') : t('settings_backup_restored_no_password'),
       );
     } catch (err) {
       setBackupError(true);
-      setBackupMessage(err instanceof Error ? err.message : 'Gagal memulihkan backup');
+      setBackupMessage(err instanceof Error ? err.message : t('settings_backup_restore_failed'));
     } finally {
       setBusyRestore(false);
     }
@@ -414,7 +417,7 @@ export function SettingsScreen({
   const copyBackup = async () => {
     await Clipboard.setStringAsync(buildBackupJson(config, { includePassword }));
     setBackupError(false);
-    setBackupMessage('JSON backup disalin ke clipboard.');
+    setBackupMessage(t('settings_backup_copied'));
   };
 
   const pasteBackup = async () => {
@@ -422,26 +425,26 @@ export function SettingsScreen({
       const text = await Clipboard.getStringAsync();
       if (!text.trim()) {
         setBackupError(true);
-        setBackupMessage('Clipboard kosong atau tidak berisi teks.');
+        setBackupMessage(t('settings_clipboard_empty'));
         return;
       }
       setImportText(text);
       setBackupError(false);
-      setBackupMessage('Teks dari clipboard dimasukkan. Tekan Pulihkan Pengaturan untuk melihat ringkasan.');
+      setBackupMessage(t('settings_clipboard_pasted'));
     } catch {
       setBackupError(true);
-      setBackupMessage('Gagal membaca clipboard.');
+      setBackupMessage(t('settings_clipboard_read_failed'));
     }
   };
 
   const resetAll = () => {
     Alert.alert(
-      'Hapus semua data aplikasi?',
-      'Perangkat terpasang, skenario, jadwal, otomasi, dan kredensial broker di perangkat ini akan dihapus.',
+      t('settings_reset_title'),
+      t('settings_reset_body'),
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Hapus Semua',
+          text: t('common_delete_all'),
           style: 'destructive',
           onPress: () => {
             void onResetAll();
@@ -452,19 +455,21 @@ export function SettingsScreen({
   };
 
   const accountValue = username
-    ? `${username}${password ? ' • password tersimpan' : ' • tanpa password'}`
+    ? password
+      ? t('settings_account_with_password', { username })
+      : t('settings_account_without_password', { username })
     : password
-      ? 'Tanpa username • password tersimpan'
-      : 'Belum diisi';
-  const brokerUrlPreview = host.trim() ? buildBrokerUrl(protocol, host, port) : 'Belum diisi';
+      ? t('settings_account_password_only')
+      : t('common_not_filled');
+  const brokerUrlPreview = host.trim() ? buildBrokerUrl(protocol, host, port) : t('common_not_filled');
 
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <Text style={styles.pageTitle}>Saya</Text>
+        <Text style={styles.pageTitle}>{t('settings_page_title')}</Text>
       </View>
 
-      <Pager tabs={['Rumah', 'Broker', 'Bagikan', 'Backup']}>
+      <Pager tabs={[t('settings_tab_home'), t('settings_tab_broker'), t('settings_tab_share'), t('settings_tab_backup')]}>
         <View>
           <Card style={styles.card}>
             <View style={styles.profileBlock}>
@@ -472,10 +477,10 @@ export function SettingsScreen({
                 <House size={21} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.profileLabel}>Identitas rumah</Text>
-                <Text style={styles.profileHint}>Nama tampil di Beranda dan QR berbagi</Text>
+                <Text style={styles.profileLabel}>{t('settings_profile_label')}</Text>
+                <Text style={styles.profileHint}>{t('settings_profile_hint')}</Text>
                 <SettingRow
-                  label="Nama rumah"
+                  label={t('settings_house_name_label')}
                   value={config.houseName}
                   onPress={() => openSheet('house')}
                   last
@@ -490,30 +495,23 @@ export function SettingsScreen({
                 <Zap size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Energi & Pengaman</Text>
-                <Text style={styles.cardSub}>Perkiraan biaya listrik dan peringatan daya</Text>
+                <Text style={styles.cardTitle}>{t('settings_energy_title')}</Text>
+                <Text style={styles.cardSub}>{t('settings_energy_subtitle')}</Text>
               </View>
             </View>
             <SettingRow
-              label="Tarif listrik"
-              value={tariff ? `${formatRupiah(tariff)}/kWh` : 'Belum diatur'}
+              label={t('settings_tariff_label')}
+              value={tariff ? `${formatRupiah(tariff)}/kWh` : t('common_not_configured')}
               onPress={() => openSheet('tariff')}
             />
             <SettingRow
-              label="Batas daya rumah"
-              value={powerLimit ? `${powerLimit} VA` : 'Belum diatur'}
+              label={t('settings_power_limit_label')}
+              value={powerLimit ? `${powerLimit} VA` : t('common_not_configured')}
               onPress={() => openSheet('va')}
               last
             />
-            <Text style={styles.energyNote}>
-              Perkiraan VA dihitung hanya dari perangkat yang terpantau, bukan pengganti MCB. Peringatan
-              muncul saat pemakaian mencapai 80% batas.
-            </Text>
-            <Text style={styles.energyNote}>
-              Peringatan daya dan deteksi selesai hanya berjalan saat aplikasi terbuka dan terhubung.
-              Untuk pemantauan selalu aktif, gunakan rule di perangkat atau server kecil di sebelah
-              broker.
-            </Text>
+            <Text style={styles.energyNote}>{t('settings_energy_note_va')}</Text>
+            <Text style={styles.energyNote}>{t('settings_energy_note_rules')}</Text>
           </Card>
         </View>
 
@@ -524,30 +522,30 @@ export function SettingsScreen({
                 <RadioTower size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Broker MQTT</Text>
-                <Text style={styles.cardSub}>Lokal (LAN) atau cloud MQTT milik Anda sendiri</Text>
+                <Text style={styles.cardTitle}>{t('settings_broker_title')}</Text>
+                <Text style={styles.cardSub}>{t('settings_broker_subtitle')}</Text>
               </View>
               <Pill label={statusLabel} tone={statusTone} />
             </View>
 
             <SettingRow
-              label="Koneksi"
-              value={mode === 'cloud' ? 'Cloud MQTT' : 'Lokal / LAN'}
+              label={t('settings_connection_label')}
+              value={mode === 'cloud' ? t('settings_connection_cloud') : t('settings_connection_local')}
               onPress={() => openSheet('connection')}
             />
             <SettingRow
-              label="Server"
-              value={`${host || 'Belum diisi'}:${port || '—'}`}
+              label={t('settings_server_label')}
+              value={`${host || t('common_not_filled')}:${port || '—'}`}
               onPress={() => openSheet('server')}
             />
             <SettingRow
-              label="Akun"
+              label={t('settings_account_label')}
               value={accountValue}
               onPress={() => openSheet('account')}
               last
             />
             {accountError ? <Text style={styles.rowError}>{accountError}</Text> : null}
-            <Text style={styles.fieldHint}>Perlu broker MQTT terpisah, misalnya Mosquitto.</Text>
+            <Text style={styles.fieldHint}>{t('settings_broker_extra_hint')}</Text>
 
             <Pressable
               accessibilityRole="button"
@@ -560,13 +558,13 @@ export function SettingsScreen({
               ) : (
                 <ChevronRight size={18} color={colors.muted} strokeWidth={2.2} />
               )}
-              <Text style={styles.advancedTitle}>Lanjutan</Text>
+              <Text style={styles.advancedTitle}>{t('settings_advanced_label')}</Text>
               <Text style={styles.advancedSummary}>{protocol}://</Text>
             </Pressable>
 
             {showBrokerAdvanced ? (
               <View style={styles.advancedBox}>
-                <Text style={styles.label}>Protokol broker</Text>
+                <Text style={styles.label}>{t('settings_broker_protocol_label')}</Text>
                 <View style={styles.chipRow}>
                   {PROTOCOLS.map((item) => (
                     <Chip
@@ -577,11 +575,11 @@ export function SettingsScreen({
                     />
                   ))}
                 </View>
-                <Text style={styles.fieldHint}>Alamat tersusun otomatis: {brokerUrlPreview}</Text>
+                <Text style={styles.fieldHint}>{t('settings_broker_url_preview', { url: brokerUrlPreview })}</Text>
                 <View style={styles.helpBox}>
                   <View style={styles.helpHead}>
                     <CircleHelp size={17} color={colors.muted} strokeWidth={2} />
-                    <Text style={styles.helpTitle}>Contoh alamat broker</Text>
+                    <Text style={styles.helpTitle}>{t('settings_broker_example_title')}</Text>
                   </View>
                   <Text style={styles.helpText}>MQTT TCP: mqtt://host:1883</Text>
                   <Text style={styles.helpText}>TLS: mqtts://host:8883</Text>
@@ -607,7 +605,7 @@ export function SettingsScreen({
 
             <View style={styles.buttonRow}>
               <Button
-                label={connecting ? 'Menyambungkan...' : connected ? 'Sambung Ulang' : 'Sambungkan'}
+                label={connecting ? t('common_connecting_ellipsis') : connected ? t('settings_reconnect') : t('common_connect')}
                 tone="primary"
                 loading={connecting}
                 disabled={connecting}
@@ -616,12 +614,12 @@ export function SettingsScreen({
               />
               {connected || status === 'connecting' ? (
                 <Button
-                  label="Putuskan"
+                  label={t('settings_disconnect')}
                   tone="danger"
                   disabled={connecting}
                   onPress={() => {
                     onDisconnect();
-                    setBrokerMessage('Koneksi broker diputuskan.');
+                    setBrokerMessage(t('settings_broker_disconnected_toast'));
                     setBrokerMessageOk(false);
                   }}
                   style={styles.flex}
@@ -638,21 +636,17 @@ export function SettingsScreen({
                 <QrCode size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Bagikan via QR Code</Text>
-                <Text style={styles.cardSub}>JSON lokal: perangkat + kredensial broker</Text>
+                <Text style={styles.cardTitle}>{t('settings_share_title')}</Text>
+                <Text style={styles.cardSub}>{t('settings_share_subtitle')}</Text>
               </View>
             </View>
-            <Text style={styles.bodyText}>
-              Tampilkan QR berisi konfigurasi rumah lokal (perangkat, skenario, dan kredensial broker).
-              Pindai QR di ponsel lain melalui Saya → Backup → Pulihkan → Pindai QR untuk berbagi akses
-              tanpa login cloud.
-            </Text>
+            <Text style={styles.bodyText}>{t('settings_share_body')}</Text>
             <View style={styles.qrNotice}>
               <ShieldAlert size={17} color={colors.warnText} strokeWidth={2} />
               <Text style={styles.qrNoticeText}>{QR_WARNING}</Text>
             </View>
             <Button
-              label="Tampilkan QR Berbagi"
+              label={t('settings_share_button')}
               tone="primary"
               icon={<QrCode size={17} color={colors.onSilver} strokeWidth={2.4} />}
               onPress={onShowQr}
@@ -668,22 +662,25 @@ export function SettingsScreen({
                 <Database size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Cadangkan</Text>
+                <Text style={styles.cardTitle}>{t('settings_backup_title')}</Text>
                 <Text style={styles.cardSub}>
-                  {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
-                  {config.automations.length} otomasi
+                  {t('settings_backup_cards_summary', {
+                    devices: config.devices.length,
+                    scenes: config.scenes.length,
+                    automations: config.automations.length,
+                  })}
                 </Text>
               </View>
             </View>
             <View style={styles.switchRow}>
               <View style={styles.flex}>
-                <Text style={styles.switchLabel}>Sertakan password broker</Text>
-                <Text style={styles.switchHint}>Default mati agar file lebih aman dibagikan.</Text>
+                <Text style={styles.switchLabel}>{t('settings_include_password')}</Text>
+                <Text style={styles.switchHint}>{t('settings_include_password_hint')}</Text>
               </View>
               <ToggleSwitch value={includePassword} onValueChange={setIncludePassword} />
             </View>
             <Button
-              label={exportBusy ? 'Menyiapkan file...' : 'Simpan / Bagikan file'}
+              label={exportBusy ? t('settings_export_preparing') : t('settings_export_button')}
               tone="primary"
               loading={exportBusy}
               disabled={exportBusy}
@@ -698,13 +695,13 @@ export function SettingsScreen({
                 <Database size={20} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
-                <Text style={styles.cardTitle}>Pulihkan</Text>
-                <Text style={styles.cardSub}>Pilih file backup atau pindai QR berbagi</Text>
+                <Text style={styles.cardTitle}>{t('settings_restore_title')}</Text>
+                <Text style={styles.cardSub}>{t('settings_restore_subtitle')}</Text>
               </View>
             </View>
             <View style={styles.buttonRow}>
               <Button
-                label={pickBusy ? 'Membaca file...' : 'Pilih file'}
+                label={pickBusy ? t('settings_pick_file_reading') : t('settings_pick_file')}
                 tone="secondary"
                 loading={pickBusy}
                 disabled={pickBusy || busyRestore}
@@ -712,7 +709,7 @@ export function SettingsScreen({
                 style={styles.flex}
               />
               <Button
-                label="Pindai QR"
+                label={t('settings_scan_qr')}
                 tone="secondary"
                 disabled={pickBusy || busyRestore}
                 onPress={() => setScannerOpen(true)}
@@ -723,28 +720,38 @@ export function SettingsScreen({
             {pendingRestore ? (
               <View style={styles.previewBox}>
                 <Text style={styles.previewTitle}>
-                  Ringkasan backup{pendingSource ? ` (${pendingSource})` : ''}
+                  {t('settings_restore_summary_title', {
+                    source: pendingSource ? ` (${pendingSource})` : '',
+                  })}
                 </Text>
                 <Text style={styles.previewText}>
-                  Rumah: {pendingRestore.houseName}
+                  {t('settings_preview_house', { name: pendingRestore.houseName })}
                 </Text>
                 <Text style={styles.previewText}>
-                  Broker: {pendingRestore.broker.url || '(kosong)'}
+                  {t('settings_preview_broker', {
+                    url: pendingRestore.broker.url || t('settings_preview_broker_empty'),
+                  })}
                 </Text>
                 <Text style={styles.previewText}>
-                  Password broker: {pendingRestore.broker.password ? 'disertakan' : 'tidak disertakan'}
+                  {t('settings_preview_password', {
+                    status: pendingRestore.broker.password
+                      ? t('settings_preview_included')
+                      : t('settings_preview_not_included'),
+                  })}
                 </Text>
                 <Text style={styles.previewText}>
-                  {pendingRestore.devices.length} perangkat • {pendingRestore.scenes.length} skenario •{' '}
-                  {pendingRestore.schedules.length} jadwal • {pendingRestore.timers.length} timer •{' '}
-                  {pendingRestore.automations.length} otomasi
+                  {t('settings_preview_counts', {
+                    devices: pendingRestore.devices.length,
+                    scenes: pendingRestore.scenes.length,
+                    schedules: pendingRestore.schedules.length,
+                    timers: pendingRestore.timers.length,
+                    automations: pendingRestore.automations.length,
+                  })}
                 </Text>
-                <Text style={styles.previewWarn}>
-                  Data saat ini akan diganti setelah konfirmasi. File rusak tidak akan mengubah data.
-                </Text>
+                <Text style={styles.previewWarn}>{t('settings_preview_warning')}</Text>
                 <View style={styles.buttonRow}>
                   <Button
-                    label="Batal"
+                    label={t('common_cancel')}
                     tone="secondary"
                     disabled={busyRestore}
                     onPress={() => {
@@ -754,7 +761,7 @@ export function SettingsScreen({
                     style={styles.flex}
                   />
                   <Button
-                    label={busyRestore ? 'Memulihkan...' : 'Pulihkan'}
+                    label={busyRestore ? t('settings_restoring') : t('settings_restore_button')}
                     tone="primary"
                     loading={busyRestore}
                     disabled={busyRestore}
@@ -789,21 +796,21 @@ export function SettingsScreen({
               ) : (
                 <ChevronRight size={18} color={colors.muted} strokeWidth={2.2} />
               )}
-              <Text style={styles.advancedTitle}>Lanjutan</Text>
-              <Text style={styles.advancedSummary}>JSON teks</Text>
+              <Text style={styles.advancedTitle}>{t('settings_advanced_label')}</Text>
+              <Text style={styles.advancedSummary}>{t('settings_source_json_text')}</Text>
             </Pressable>
 
             {showAdvancedBackup ? (
               <View style={styles.advancedBox}>
                 <View style={styles.buttonRow}>
                   <Button
-                    label={showExportJson ? 'Tutup JSON' : 'Lihat JSON'}
+                    label={showExportJson ? t('settings_toggle_json_close') : t('settings_toggle_json_show')}
                     tone="secondary"
                     compact
                     onPress={() => setShowExportJson((value) => !value)}
                   />
                   <Button
-                    label="Salin"
+                    label={t('common_copy')}
                     tone="secondary"
                     compact
                     onPress={() => void copyBackup()}
@@ -817,7 +824,7 @@ export function SettingsScreen({
                     style={styles.jsonBox}
                   />
                 ) : null}
-                <Text style={styles.label}>Tempel JSON backup</Text>
+                <Text style={styles.label}>{t('settings_import_label')}</Text>
                 <Input
                   value={importText}
                   onChangeText={setImportText}
@@ -829,17 +836,17 @@ export function SettingsScreen({
                 />
                 <View style={styles.buttonRow}>
                   <Button
-                    label="Tempel"
+                    label={t('common_paste')}
                     tone="secondary"
                     compact
                     onPress={() => void pasteBackup()}
                   />
                   <Button
-                    label="Pulihkan Pengaturan"
+                    label={t('settings_restore_settings_button')}
                     tone="primary"
                     compact
                     disabled={busyRestore || !importText.trim()}
-                    onPress={() => processImportedText(importText, 'JSON teks')}
+                    onPress={() => processImportedText(importText, t('settings_source_json_text'))}
                   />
                 </View>
               </View>
@@ -847,13 +854,10 @@ export function SettingsScreen({
           </Card>
 
           <View style={styles.dangerSection}>
-            <Text style={styles.dangerTitle}>Zona Berbahaya</Text>
-            <Text style={styles.dangerBody}>
-              Menghapus data lokal akan melepas semua perangkat dari aplikasi ini. Firmware perangkat
-              tidak diubah.
-            </Text>
+            <Text style={styles.dangerTitle}>{t('settings_danger_title')}</Text>
+            <Text style={styles.dangerBody}>{t('settings_danger_body')}</Text>
             <Button
-              label="Hapus Semua Data"
+              label={t('settings_reset_button')}
               tone="danger"
               icon={<Trash2 size={16} color={colors.dangerText} strokeWidth={2.1} />}
               onPress={resetAll}
@@ -862,23 +866,23 @@ export function SettingsScreen({
           </View>
 
           <Text style={styles.footer}>
-            obk-tasmota-mqtt • Smart Home lokal-first{'\n'}
-            MQTT TCP langsung di APK (port 1883) • fallback WebSocket (port 9001)
+            {t('settings_footer_line1')}{'\n'}
+            {t('settings_footer_line2')}
           </Text>
         </View>
       </Pager>
 
       <EditSheet
         visible={sheet === 'house'}
-        title="Nama rumah"
+        title={t('settings_house_name_label')}
         onClose={closeSheet}
         onSave={saveHouseName}
-        saveLabel="Simpan"
+        saveLabel={t('common_save')}
       >
         <SheetInput
           value={houseDraft}
           onChangeText={setHouseDraft}
-          placeholder="Rumah Saya"
+          placeholder={t('settings_house_placeholder')}
           maxLength={32}
           autoFocus
         />
@@ -887,8 +891,8 @@ export function SettingsScreen({
 
       <EditSheet
         visible={sheet === 'connection'}
-        title="Koneksi broker"
-        subtitle="Pilih lokasi broker MQTT."
+        title={t('settings_connection_sheet_title')}
+        subtitle={t('settings_connection_sheet_subtitle')}
         onClose={closeSheet}
         onSave={() => {
           setMode(modeDraft);
@@ -897,13 +901,13 @@ export function SettingsScreen({
       >
         <View style={styles.chipRow}>
           <Chip
-            label="Lokal / LAN"
+            label={t('settings_connection_local')}
             icon={<House size={14} color={colors.muted} strokeWidth={2} />}
             active={modeDraft === 'local'}
             onPress={() => setModeDraft('local')}
           />
           <Chip
-            label="Cloud MQTT"
+            label={t('settings_connection_cloud')}
             icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
             active={modeDraft === 'cloud'}
             onPress={() => setModeDraft('cloud')}
@@ -913,8 +917,8 @@ export function SettingsScreen({
 
       <EditSheet
         visible={sheet === 'server'}
-        title="Server broker"
-        subtitle="Host dan port dipisah; alamat MQTT disusun otomatis."
+        title={t('settings_server_sheet_title')}
+        subtitle={t('settings_server_sheet_subtitle')}
         onClose={closeSheet}
         onSave={saveServer}
       >
@@ -942,32 +946,32 @@ export function SettingsScreen({
 
       <EditSheet
         visible={sheet === 'account'}
-        title="Akun broker"
-        subtitle="Username dan password MQTT (opsional)."
+        title={t('settings_account_sheet_title')}
+        subtitle={t('settings_account_sheet_subtitle')}
         onClose={closeSheet}
         onSave={saveAccount}
       >
-        <Text style={styles.label}>Username MQTT</Text>
+        <Text style={styles.label}>{t('auth_username_label')}</Text>
         <SheetInput
           value={userDraft}
           onChangeText={setUserDraft}
-          placeholder="Username broker"
+          placeholder={t('settings_broker_username_placeholder')}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
         />
-        <Text style={styles.label}>Password MQTT</Text>
+        <Text style={styles.label}>{t('auth_password_label')}</Text>
         <SheetInput
           value={passDraft}
           onChangeText={setPassDraft}
-          placeholder="Password broker"
+          placeholder={t('settings_broker_password_placeholder')}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry={!showPassDraft}
           right={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={showPassDraft ? 'Sembunyikan password' : 'Tampilkan password'}
+              accessibilityLabel={showPassDraft ? t('settings_hide_password') : t('settings_show_password')}
               onPress={() => setShowPassDraft((value) => !value)}
               style={styles.eyeButton}
             >
@@ -983,16 +987,16 @@ export function SettingsScreen({
 
       <EditSheet
         visible={sheet === 'tariff'}
-        title="Tarif listrik"
-        subtitle="Dipakai untuk perkiraan biaya perangkat. Kosongkan untuk menonaktifkan."
+        title={t('settings_tariff_label')}
+        subtitle={t('settings_tariff_sheet_subtitle')}
         onClose={closeSheet}
         onSave={saveTariff}
       >
-        <Text style={styles.label}>Tarif per kWh (Rp)</Text>
+        <Text style={styles.label}>{t('settings_tariff_per_kwh_label')}</Text>
         <SheetInput
           value={tariffDraft}
           onChangeText={setTariffDraft}
-          placeholder="mis. 1444"
+          placeholder={t('placeholder_example', { value: 1444 })}
           keyboardType="decimal-pad"
           autoFocus
         />
@@ -1001,16 +1005,16 @@ export function SettingsScreen({
 
       <EditSheet
         visible={sheet === 'va'}
-        title="Batas daya rumah"
-        subtitle="Peringatan perkiraan muncul saat pemakaian mencapai 80% batas."
+        title={t('settings_power_limit_label')}
+        subtitle={t('settings_va_sheet_subtitle')}
         onClose={closeSheet}
         onSave={saveVa}
       >
-        <Text style={styles.label}>Batas daya (VA)</Text>
+        <Text style={styles.label}>{t('settings_va_label')}</Text>
         <SheetInput
           value={vaDraft}
           onChangeText={setVaDraft}
-          placeholder="mis. 2200"
+          placeholder={t('placeholder_example', { value: 2200 })}
           keyboardType="number-pad"
           maxLength={7}
           autoFocus
@@ -1023,7 +1027,7 @@ export function SettingsScreen({
         onClose={() => setScannerOpen(false)}
         onScanned={(data) => {
           setScannerOpen(false);
-          processImportedText(data, 'QR');
+          processImportedText(data, t('settings_source_qr'));
         }}
       />
     </View>

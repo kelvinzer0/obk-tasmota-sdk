@@ -24,7 +24,6 @@ import {
 } from 'lucide-react-native';
 import { colors, radii, shadows, silverGradient, spacing } from '../theme';
 import {
-  WEEKDAY_LABELS,
   type AppConfig,
   type DeviceTimer,
   type PairedDevice,
@@ -52,13 +51,14 @@ import { Button, Card, Chip, Input, Pill, SettingRow } from '../components/ui';
 import { EditSheet, SheetInput } from '../components/EditSheet';
 import { Pager } from '../components/Pager';
 import { useNow } from '../useNow';
+import { roomLabel, t, weekdayLabel } from '../i18n';
 
 const TIMER_PRESETS = [5, 15, 30, 60, 120];
 const POWER_ON_STATES: { value: PowerOnState; label: string; hint: string }[] = [
-  { value: '0', label: 'Off', hint: 'Selalu mati setelah listrik kembali' },
-  { value: '1', label: 'On', hint: 'Selalu menyala setelah listrik kembali' },
-  { value: '2', label: 'Toggle', hint: 'Membalik kondisi terakhir' },
-  { value: '3', label: 'Terakhir', hint: 'Mengingat kondisi terakhir' },
+  { value: '0', label: t('power_on_off_label'), hint: t('power_on_off_hint') },
+  { value: '1', label: t('power_on_on_label'), hint: t('power_on_on_hint') },
+  { value: '2', label: t('power_on_toggle_label'), hint: t('power_on_toggle_hint') },
+  { value: '3', label: t('power_on_last_label'), hint: t('power_on_last_hint') },
 ];
 
 const safeHaptic = async (style = Haptics.ImpactFeedbackStyle.Medium) => {
@@ -231,11 +231,16 @@ export function DetailScreen({
       const key = shiftDateKey(today, -i);
       const d = dateFromKey(key);
       daily.push(key === today ? todayValue : byDate.get(key));
-      dailyLabels.push(d ? WEEKDAY_LABELS[d.getDay()] : key.slice(5));
+      dailyLabels.push(d ? weekdayLabel(d.getDay()) : key.slice(5));
     }
 
     const weekly: (number | undefined)[] = [];
-    const weeklyLabels = ['Mg-3', 'Mg-2', 'Mg-1', 'Kini'];
+    const weeklyLabels = [
+      t('chart_week_minus_3'),
+      t('chart_week_minus_2'),
+      t('chart_week_minus_1'),
+      t('chart_week_now'),
+    ];
     for (let week = 3; week >= 0; week -= 1) {
       let sum = 0;
       let hasAny = false;
@@ -295,7 +300,7 @@ export function DetailScreen({
   const startTimer = async () => {
     const minutes = Number(timerMinutes.replace(',', '.'));
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
-      setTimerError('Isi durasi 1–1440 menit');
+      setTimerError(t('timer_duration_invalid'));
       return;
     }
     setTimerError(null);
@@ -303,7 +308,7 @@ export function DetailScreen({
     void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     const ok = await onStartTimer(meta.topic, timerAction, Math.round(minutes), channel);
     setTimerBusy(false);
-    if (!ok) setTimerError('Timer gagal diprogram ke perangkat. Periksa pesan di atas.');
+    if (!ok) setTimerError(t('timer_program_failed'));
   };
 
   const saveCalibration = async () => {
@@ -314,14 +319,14 @@ export function DetailScreen({
     ];
     const valid = entries.filter(([, value]) => value.length > 0);
     if (valid.length === 0) {
-      setCalMessage('Isi minimal satu nilai kalibrasi.');
+      setCalMessage(t('calibration_min_one'));
       return;
     }
     if (valid.some(([, value]) => !/^\d+(?:[.,]\d+)?$/.test(value))) {
-      setCalMessage('Nilai kalibrasi harus berupa angka.');
+      setCalMessage(t('calibration_numeric'));
       return;
     }
-    setCalMessage('Mengirim kalibrasi...');
+    setCalMessage(t('calibration_sending'));
     let allOk = true;
     for (const [name, payload] of valid) {
       const ok = await onRunCommand(meta.topic, name, payload);
@@ -332,13 +337,13 @@ export function DetailScreen({
       voltageCal: voltageCal.trim() || undefined,
       currentCal: currentCal.trim() || undefined,
     });
-    setCalMessage(allOk ? 'Kalibrasi berhasil dikirim ke perangkat.' : 'Sebagian nilai kalibrasi gagal dikirim.');
+    setCalMessage(allOk ? t('calibration_success') : t('calibration_partial_failed'));
   };
 
   const saveDeviceName = () => {
     const next = nameDraft.trim();
     if (!next) {
-      setNameError('Nama perangkat tidak boleh kosong.');
+      setNameError(t('device_name_required_error'));
       return;
     }
     onUpdateMeta(meta.topic, { name: next });
@@ -348,12 +353,12 @@ export function DetailScreen({
 
   const confirmDelete = () => {
     Alert.alert(
-      'Hapus perangkat?',
-      `${meta.name} akan dilepas dari aplikasi ini. Perangkat dan firmware tidak diubah.`,
+      t('device_delete_title'),
+      t('device_delete_message', { name: meta.name }),
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Hapus',
+          text: t('common_delete'),
           style: 'destructive',
           onPress: () => {
             onDeleteDevice(meta.topic);
@@ -370,7 +375,7 @@ export function DetailScreen({
       ? 'Tasmota'
       : device?.firmware === 'openbeken' || meta.firmware === 'openbeken'
         ? 'OpenBeken'
-        : 'Mendeteksi...';
+        : t('detail_detecting_firmware');
 
   return (
     <View style={styles.flex}>
@@ -379,7 +384,7 @@ export function DetailScreen({
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
-            accessibilityLabel="Kembali"
+            accessibilityLabel={t('common_back')}
             style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
           >
             <ChevronLeft size={22} color={colors.text} strokeWidth={2.2} />
@@ -389,7 +394,7 @@ export function DetailScreen({
               {meta.name}
             </Text>
             <Text style={styles.subtitle} numberOfLines={1}>
-              {meta.room} • {meta.topic}
+              {roomLabel(meta.room)} • {meta.topic}
             </Text>
           </View>
           <View
@@ -408,16 +413,16 @@ export function DetailScreen({
               ]}
             >
               {!connected
-                ? 'Terputus'
+                ? t('state_disconnected')
                 : device?.online === false
-                  ? 'Offline'
+                  ? t('state_offline')
                   : pending
-                    ? 'Mengirim...'
+                    ? t('state_sending_ellipsis')
                     : unresponsive
-                      ? 'Tidak merespons'
+                      ? t('state_unresponsive')
                       : isOn
-                        ? 'Nyala'
-                        : 'Mati'}
+                        ? t('state_on')
+                        : t('state_off')}
             </Text>
           </View>
         </View>
@@ -428,7 +433,7 @@ export function DetailScreen({
               onPress={updateChannelPower}
               disabled={offline || pending}
               accessibilityRole="button"
-              accessibilityLabel={isOn ? 'Matikan perangkat' : 'Nyalakan perangkat'}
+              accessibilityLabel={isOn ? t('device_toggle_off_a11y') : t('device_toggle_on_a11y')}
               style={({ pressed }) => [
                 styles.powerHalo,
                 isOn && !offline && styles.powerHaloOn,
@@ -466,30 +471,30 @@ export function DetailScreen({
                 ]}
               >
                 {offline
-                  ? 'Perangkat Offline'
+                  ? t('detail_device_offline')
                   : pending
-                    ? 'Mengirim...'
+                    ? t('state_sending_ellipsis')
                     : unresponsive
-                      ? 'Tidak merespons'
+                      ? t('state_unresponsive')
                       : isOn
-                        ? 'Nyala'
-                        : 'Mati'}
+                        ? t('state_on')
+                        : t('state_off')}
               </Text>
               <Text style={styles.powerHint}>
                 {pending
-                  ? 'Menunggu balasan perangkat (maks. 5 detik)'
+                  ? t('detail_power_hint_pending')
                   : unresponsive
-                    ? 'Perangkat tidak membalas; tombol dikembalikan ke status terakhir.'
+                    ? t('detail_power_hint_unresponsive')
                     : offline
-                      ? 'Periksa daya listrik & koneksi Wi-Fi perangkat'
-                      : 'Ketuk tombol untuk menyalakan atau mematikan'}
+                      ? t('detail_power_hint_offline')
+                      : t('detail_power_hint_ready')}
               </Text>
               {channels.length > 1 ? (
                 <View style={styles.channelRow}>
                   {channels.map((item) => (
                     <Chip
                       key={item}
-                      label={`Channel ${item}`}
+                      label={t('detail_channel_label', { number: item })}
                       active={channel === item}
                       onPress={() => {
                         void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
@@ -504,12 +509,12 @@ export function DetailScreen({
         </View>
       </View>
 
-      <Pager tabs={['Monitor', 'Timer', 'Jadwal', 'Lanjutan']}>
+      <Pager tabs={[t('detail_tabs_monitor'), t('detail_tabs_timer'), t('detail_tabs_schedule'), t('detail_tabs_advanced')]}>
         <View>
           <Card>
             <View style={styles.monitorHead}>
               <Pill
-                label={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'Live' : 'Tanpa meteran'}
+                label={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? t('detail_live') : t('detail_no_meter')}
                 tone={metrics.hasPower || metrics.hasVoltage || metrics.hasCurrent ? 'success' : 'neutral'}
               />
             </View>
@@ -520,7 +525,7 @@ export function DetailScreen({
                   {metrics.hasVoltage ? Math.round(metrics.voltageV) : '--'}
                   <Text style={styles.metricUnit}> V</Text>
                 </Text>
-                <Text style={styles.metricLabel}>Tegangan</Text>
+                <Text style={styles.metricLabel}>{t('detail_metric_voltage')}</Text>
               </View>
               <View style={styles.metricTile}>
                 <Plug size={18} color={colors.muted} strokeWidth={2} />
@@ -528,7 +533,7 @@ export function DetailScreen({
                   {metrics.hasCurrent ? metrics.currentA.toFixed(2) : '--'}
                   <Text style={styles.metricUnit}> A</Text>
                 </Text>
-                <Text style={styles.metricLabel}>Arus</Text>
+                <Text style={styles.metricLabel}>{t('detail_metric_current')}</Text>
               </View>
               <View style={[styles.metricTile, styles.metricTileAccent]}>
                 <Gauge size={18} color={colors.text} strokeWidth={2} />
@@ -536,33 +541,39 @@ export function DetailScreen({
                   {powerText.value}
                   <Text style={styles.metricUnit}> {powerText.unit}</Text>
                 </Text>
-                <Text style={styles.metricLabel}>Daya</Text>
+                <Text style={styles.metricLabel}>{t('detail_metric_power')}</Text>
               </View>
             </View>
 
             <View style={styles.chartHead}>
               <View style={styles.flex}>
-                <Text style={styles.chartTitle}>Pemakaian Listrik</Text>
+                <Text style={styles.chartTitle}>{t('detail_chart_title')}</Text>
                 <Text style={styles.chartSub}>
-                  Hari ini {formatKwh(metricsValues.todayValue)} • Bulan ini {formatKwh(metricsValues.monthTotal)}
+                  {t('detail_chart_today_month', {
+                    today: formatKwh(metricsValues.todayValue),
+                    month: formatKwh(metricsValues.monthTotal),
+                  })}
                 </Text>
                 {tariff ? (
                   <Text style={styles.costText}>
-                    Perkiraan biaya: hari ini{' '}
-                    {metricsValues.todayValue !== undefined
-                      ? formatRupiah(metricsValues.todayValue * tariff)
-                      : '-'}{' '}
-                    • bulan ini{' '}
-                    {metricsValues.monthTotal !== undefined
-                      ? formatRupiah(metricsValues.monthTotal * tariff)
-                      : '-'}
+                    {t('detail_chart_cost', {
+                      today:
+                        metricsValues.todayValue !== undefined
+                          ? formatRupiah(metricsValues.todayValue * tariff)
+                          : '-',
+                      month:
+                        metricsValues.monthTotal !== undefined
+                          ? formatRupiah(metricsValues.monthTotal * tariff)
+                          : '-',
+                    })}
                   </Text>
                 ) : null}
                 {metricsValues.periodKwh !== undefined && metricsValues.periodKwh > 0 ? (
                   <Text style={styles.periodText}>
-                    Pemakaian satu periode sejak{' '}
-                    {meta.lastSyncAt ? formatRelativeTime(meta.lastSyncAt) : 'sinkron terakhir'}:{' '}
-                    {formatKwh(metricsValues.periodKwh)}
+                    {t('detail_chart_period', {
+                      since: meta.lastSyncAt ? formatRelativeTime(meta.lastSyncAt) : t('detail_chart_last_sync'),
+                      value: formatKwh(metricsValues.periodKwh),
+                    })}
                   </Text>
                 ) : null}
               </View>
@@ -573,7 +584,7 @@ export function DetailScreen({
                   style={[styles.chartToggleBtn, chartMode === 'daily' && styles.chartToggleActive]}
                 >
                   <Text style={[styles.chartToggleText, chartMode === 'daily' && styles.chartToggleTextActive]}>
-                    Harian
+                    {t('detail_chart_daily')}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -582,7 +593,7 @@ export function DetailScreen({
                   style={[styles.chartToggleBtn, chartMode === 'weekly' && styles.chartToggleActive]}
                 >
                   <Text style={[styles.chartToggleText, chartMode === 'weekly' && styles.chartToggleTextActive]}>
-                    Mingguan
+                    {t('detail_chart_weekly')}
                   </Text>
                 </Pressable>
               </View>
@@ -592,9 +603,7 @@ export function DetailScreen({
             ) : (
               <Chart values={metricsValues.weekly} labels={metricsValues.weeklyLabels} mode="weekly" />
             )}
-            <Text style={styles.chartHint}>
-              Data dari perangkat. Hari yang tidak tersinkron bisa kosong.
-            </Text>
+            <Text style={styles.chartHint}>{t('detail_chart_hint')}</Text>
           </Card>
         </View>
 
@@ -603,21 +612,22 @@ export function DetailScreen({
             <View style={styles.cardHead}>
               <View style={styles.cardTitleRow}>
                 <Timer size={18} color={colors.muted} strokeWidth={2} />
-                <Text style={styles.cardTitle}>Timer Hitung Mundur</Text>
+                <Text style={styles.cardTitle}>{t('detail_timer_title')}</Text>
               </View>
-              <Pill label={activeTimer ? 'Di perangkat' : 'Siap'} tone={activeTimer ? 'success' : 'neutral'} />
+              <Pill label={activeTimer ? t('detail_timer_on_device') : t('detail_timer_ready')} tone={activeTimer ? 'success' : 'neutral'} />
             </View>
             {activeTimer ? (
               <View style={styles.timerActive}>
                 <View style={styles.flex}>
                   <Text style={styles.timerCountdown}>{formatCountdown(activeTimer.endsAt - now)}</Text>
                   <Text style={styles.timerSub}>
-                    Akan {activeTimer.action === 'ON' ? 'menyalakan' : 'mematikan'} {meta.name} • Channel{' '}
-                    {activeTimer.channel ?? 1}
+                    {activeTimer.action === 'ON'
+                      ? t('detail_timer_action_on', { name: meta.name, channel: activeTimer.channel ?? 1 })
+                      : t('detail_timer_action_off', { name: meta.name, channel: activeTimer.channel ?? 1 })}
                   </Text>
                 </View>
                 <Button
-                  label="Batalkan"
+                  label={t('common_cancel_timer')}
                   tone="danger"
                   compact
                   onPress={() => {
@@ -627,15 +637,9 @@ export function DetailScreen({
                 />
               </View>
             ) : (
-              <Text style={styles.bodyText}>
-                Atur hitung mundur untuk mematikan atau menyalakan perangkat secara otomatis.
-              </Text>
+              <Text style={styles.bodyText}>{t('detail_timer_setup_hint')}</Text>
             )}
-            <Text style={styles.advHint}>
-              Timer ditulis ke firmware perangkat dan tetap berjalan saat aplikasi ditutup. Aplikasi
-              hanya menampilkan sisa waktu. Jika perangkat restart, timer dianggap hilang dan akan
-              diberitahukan.
-            </Text>
+            <Text style={styles.advHint}>{t('detail_timer_note')}</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -645,7 +649,7 @@ export function DetailScreen({
               {TIMER_PRESETS.map((preset) => (
                 <Chip
                   key={preset}
-                  label={`${preset} m`}
+                  label={t('timer_minutes_value', { count: preset })}
                   active={timerMinutes === String(preset)}
                   onPress={() => setTimerMinutes(String(preset))}
                 />
@@ -656,17 +660,17 @@ export function DetailScreen({
                 value={timerMinutes}
                 onChangeText={setTimerMinutes}
                 keyboardType="numeric"
-                placeholder="Menit"
+                placeholder={t('detail_timer_placeholder_minutes')}
                 style={styles.timerInput}
               />
               <View style={styles.timerActionRow}>
                 <Chip
-                  label="Matikan"
+                  label={t('action_turn_off')}
                   active={timerAction === 'OFF'}
                   onPress={() => setTimerAction('OFF')}
                 />
                 <Chip
-                  label="Nyalakan"
+                  label={t('action_turn_on')}
                   active={timerAction === 'ON'}
                   onPress={() => setTimerAction('ON')}
                 />
@@ -674,7 +678,7 @@ export function DetailScreen({
             </View>
             {timerError ? <Text style={styles.errorText}>{timerError}</Text> : null}
             <Button
-              label={timerBusy ? 'Memprogram timer...' : `Mulai Timer ${timerAction === 'ON' ? 'Nyala' : 'Mati'}`}
+              label={timerBusy ? t('detail_timer_programming') : timerAction === 'ON' ? t('detail_timer_start_on') : t('detail_timer_start_off')}
               tone="primary"
               loading={timerBusy}
               disabled={timerBusy}
@@ -689,10 +693,10 @@ export function DetailScreen({
             <View style={styles.cardHead}>
               <View style={styles.cardTitleRow}>
                 <Calendar size={18} color={colors.muted} strokeWidth={2} />
-                <Text style={styles.cardTitle}>Jadwal Rutin</Text>
+                <Text style={styles.cardTitle}>{t('detail_schedule_title')}</Text>
               </View>
               <Button
-                label="Tambah"
+                label={t('common_add')}
                 tone="secondary"
                 compact
                 icon={<Plus size={14} color={colors.text} strokeWidth={2.4} />}
@@ -700,32 +704,29 @@ export function DetailScreen({
               />
             </View>
             {deviceSchedules.length === 0 ? (
-              <Text style={styles.bodyText}>
-                Belum ada jadwal untuk perangkat ini. Jadwal Tasmota ditulis ke memori Timer firmware;
-                OpenBeken disimpan lokal saat aplikasi aktif.
-              </Text>
+              <Text style={styles.bodyText}>{t('detail_schedule_empty')}</Text>
             ) : (
               deviceSchedules.map((schedule) => (
                 <View key={schedule.id} style={styles.scheduleRow}>
                   <View style={styles.scheduleTimeBox}>
                     <Text style={styles.scheduleTime}>{schedule.time}</Text>
                     <Text style={styles.scheduleAction}>
-                      {schedule.action === 'ON' ? 'Nyala' : 'Mati'}
+                      {schedule.action === 'ON' ? t('state_on') : t('state_off')}
                     </Text>
                   </View>
                   <View style={styles.flex}>
                     <Text style={styles.scheduleDesc}>{describeSchedule(schedule, config.devices)}</Text>
                     <View style={styles.pillRow}>
                       <Pill
-                        label={schedule.firmwareStored ? 'Tersimpan di perangkat' : 'Lokal (app aktif)'}
+                        label={schedule.firmwareStored ? t('schedule_firmware_stored') : t('schedule_local_active')}
                         tone={schedule.firmwareStored ? 'success' : 'warn'}
                       />
-                      {!schedule.enabled ? <Pill label="Nonaktif" /> : null}
+                      {!schedule.enabled ? <Pill label={t('schedule_disabled')} /> : null}
                     </View>
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Hapus jadwal"
+                    accessibilityLabel={t('schedule_delete_a11y')}
                     onPress={() => {
                       void safeHaptic(Haptics.ImpactFeedbackStyle.Light);
                       onDeleteSchedule(schedule.id);
@@ -745,11 +746,11 @@ export function DetailScreen({
             <View style={styles.cardHead}>
               <View style={styles.cardTitleRow}>
                 <Settings size={18} color={colors.muted} strokeWidth={2} />
-                <Text style={styles.cardTitle}>Pengaturan Lanjutan</Text>
+                <Text style={styles.cardTitle}>{t('detail_advanced_title')}</Text>
               </View>
             </View>
 
-            <Text style={styles.advLabel}>Power-On State (saat listrik kembali)</Text>
+            <Text style={styles.advLabel}>{t('detail_power_on_state_label')}</Text>
             <View style={styles.chipRow}>
               {POWER_ON_STATES.map((item) => (
                 <Chip
@@ -770,18 +771,15 @@ export function DetailScreen({
             </Text>
 
             <View style={styles.divider} />
-            <Text style={styles.advLabel}>Kalibrasi Daya</Text>
-            <Text style={styles.advHint}>
-              Nilai kalibrasi dikirim ke perangkat (PowerCal, VoltageCal, CurrentCal). Biarkan
-              kosong jika belum yakin.
-            </Text>
+            <Text style={styles.advLabel}>{t('detail_calibration_title')}</Text>
+            <Text style={styles.advHint}>{t('detail_calibration_hint')}</Text>
             <View style={styles.calStack}>
               <View>
                 <Text style={styles.miniLabel}>PowerCal</Text>
                 <Input
                   value={powerCal}
                   onChangeText={setPowerCal}
-                  placeholder="mis. 1950"
+                  placeholder={t('placeholder_example', { value: 1950 })}
                   keyboardType="decimal-pad"
                 />
               </View>
@@ -790,7 +788,7 @@ export function DetailScreen({
                 <Input
                   value={voltageCal}
                   onChangeText={setVoltageCal}
-                  placeholder="mis. 1000"
+                  placeholder={t('placeholder_example', { value: 1000 })}
                   keyboardType="decimal-pad"
                 />
               </View>
@@ -799,13 +797,13 @@ export function DetailScreen({
                 <Input
                   value={currentCal}
                   onChangeText={setCurrentCal}
-                  placeholder="mis. 1000"
+                  placeholder={t('placeholder_example', { value: 1000 })}
                   keyboardType="decimal-pad"
                 />
               </View>
             </View>
             <Button
-              label="Kirim Kalibrasi"
+              label={t('detail_calibration_send')}
               tone="secondary"
               compact
               onPress={() => void saveCalibration()}
@@ -814,9 +812,9 @@ export function DetailScreen({
             {calMessage ? <Text style={styles.advHint}>{calMessage}</Text> : null}
 
             <View style={styles.divider} />
-            <Text style={styles.advLabel}>Nama & Ruangan</Text>
+            <Text style={styles.advLabel}>{t('detail_name_room_title')}</Text>
             <SettingRow
-              label="Nama perangkat"
+              label={t('detail_device_name_label')}
               value={meta.name}
               onPress={() => {
                 setNameDraft(meta.name);
@@ -825,13 +823,13 @@ export function DetailScreen({
               }}
               last
             />
-            <Text style={[styles.advLabel, { marginTop: spacing.md }]}>Ruangan</Text>
+            <Text style={[styles.advLabel, { marginTop: spacing.md }]}>{t('detail_room_label')}</Text>
             <View style={styles.chipRow}>
               {['Ruang Tamu', 'Kamar Tidur', 'Dapur', 'Kamar Mandi', 'Garasi', 'Lainnya'].map(
                 (room) => (
                   <Chip
                     key={room}
-                    label={room}
+                    label={roomLabel(room)}
                     active={meta.room === room}
                     onPress={() => {
                       onUpdateMeta(meta.topic, { room });
@@ -843,31 +841,31 @@ export function DetailScreen({
             </View>
 
             <View style={styles.divider} />
-            <Text style={styles.advLabel}>Info IP & MQTT</Text>
-            <InfoRow label="Topic MQTT" value={meta.topic} />
-            <InfoRow label="Full topic" value={meta.fullTopic || '%prefix%/%topic%/'} />
+            <Text style={styles.advLabel}>{t('detail_info_title')}</Text>
+            <InfoRow label={t('detail_mqtt_topic_label')} value={meta.topic} />
+            <InfoRow label={t('detail_full_topic_label')} value={meta.fullTopic || '%prefix%/%topic%/'} />
             <InfoRow label="MAC" value={device?.mac || meta.topic || '-'} />
             <InfoRow
-              label="Firmware"
+              label={t('detail_firmware_label')}
               value={`${firmwareLabel}${device?.version ? ` v${device.version}` : ''}`}
             />
-            <InfoRow label="IP perangkat" value={deviceIp(device) ?? 'Tidak dilaporkan'} />
-            <InfoRow label="Broker" value={sanitizedBroker || 'Belum diatur'} />
-            <InfoRow label="Terakhir aktif" value={formatRelativeTime(device?.lastSeen)} />
+            <InfoRow label={t('detail_ip_address_label')} value={deviceIp(device) ?? t('detail_not_reported')} />
+            <InfoRow label={t('detail_broker_label')} value={sanitizedBroker || t('common_not_configured')} />
+            <InfoRow label={t('detail_last_seen_label')} value={formatRelativeTime(device?.lastSeen)} />
             <InfoRow
-              label="Sinyal / mode"
-              value={device?.online === false ? 'Offline' : connected ? 'MQTT tersambung' : 'Terputus'}
+              label={t('detail_signal_mode_label')}
+              value={device?.online === false ? t('state_offline') : connected ? t('detail_mqtt_connected') : t('state_disconnected')}
             />
 
             <View style={styles.divider} />
-            <Button label="Hapus Perangkat" tone="danger" onPress={confirmDelete} />
+            <Button label={t('detail_delete_device')} tone="danger" onPress={confirmDelete} />
           </Card>
         </View>
       </Pager>
 
       <EditSheet
         visible={nameSheetOpen}
-        title="Nama perangkat"
+        title={t('detail_device_name_label')}
         subtitle={meta.topic}
         onClose={() => {
           setNameSheetOpen(false);
@@ -879,7 +877,7 @@ export function DetailScreen({
         <SheetInput
           value={nameDraft}
           onChangeText={setNameDraft}
-          placeholder="Nama perangkat"
+          placeholder={t('detail_device_name_label')}
           maxLength={40}
           autoFocus
         />

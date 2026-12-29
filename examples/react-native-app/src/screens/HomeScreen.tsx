@@ -28,6 +28,7 @@ import {
   stateTone,
 } from '../metrics';
 import { timeGreeting } from '../format';
+import { roomLabel, t } from '../i18n';
 import type { WeatherSummary } from '../weather';
 
 export function HomeScreen({
@@ -163,10 +164,10 @@ export function HomeScreen({
   };
 
   const connTone = connected
-    ? { bg: colors.successBg, text: colors.successText, dot: colors.success, label: 'Lokal' }
+    ? { bg: colors.successBg, text: colors.successText, dot: colors.success, label: t('home_status_local') }
     : status === 'connecting'
-      ? { bg: colors.warnBg, text: colors.warnText, dot: colors.warn, label: 'Menyambung' }
-      : { bg: colors.dangerBg, text: colors.dangerText, dot: colors.danger, label: 'Terputus' };
+      ? { bg: colors.warnBg, text: colors.warnText, dot: colors.warn, label: t('home_status_connecting') }
+      : { bg: colors.dangerBg, text: colors.dangerText, dot: colors.danger, label: t('home_status_disconnected') };
 
   return (
     <ScrollView
@@ -193,7 +194,7 @@ export function HomeScreen({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Tambah perangkat"
+          accessibilityLabel={t('home_add_device_a11y')}
           onPress={onOpenDiscovery}
           style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.72 }]}
         >
@@ -205,7 +206,7 @@ export function HomeScreen({
         <View style={styles.energyLabelRow}>
           <View style={styles.energyLabelWrap}>
             <Zap size={14} color={colors.silver} strokeWidth={2.2} />
-            <Text style={styles.energyLabel}>TOTAL DAYA AKTIF</Text>
+            <Text style={styles.energyLabel}>{t('home_total_active_power')}</Text>
           </View>
           <View style={[styles.connPill, { backgroundColor: connTone.bg }]}>
             <View style={[styles.connDot, { backgroundColor: connTone.dot }]} />
@@ -218,17 +219,17 @@ export function HomeScreen({
         <View style={styles.energyMetaRow}>
           <View style={styles.metaItem}>
             <Text style={styles.metaValue}>{config.devices.length}</Text>
-            <Text style={styles.metaLabel}>Perangkat</Text>
+            <Text style={styles.metaLabel}>{t('home_meta_devices')}</Text>
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Text style={styles.metaValue}>{onlineCount}</Text>
-            <Text style={styles.metaLabel}>Online</Text>
+            <Text style={styles.metaLabel}>{t('home_meta_online')}</Text>
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Text style={styles.metaValue}>{onCount}</Text>
-            <Text style={styles.metaLabel}>Menyala</Text>
+            <Text style={styles.metaLabel}>{t('home_meta_on')}</Text>
           </View>
         </View>
         {powerLimitVa > 0 ? (
@@ -238,7 +239,7 @@ export function HomeScreen({
                 <TriangleAlert size={15} color={colors.warnText} strokeWidth={2.2} />
               ) : null}
               <Text style={[styles.vaTitle, vaWarning && styles.vaTitleWarn]}>
-                Perkiraan {Math.round(monitoredVA)} / {powerLimitVa} VA
+                {t('home_va_estimate', { va: Math.round(monitoredVA), limit: powerLimitVa })}
               </Text>
             </View>
             <View style={styles.vaTrack}>
@@ -251,8 +252,8 @@ export function HomeScreen({
               />
             </View>
             <Text style={[styles.vaHint, vaWarning && styles.vaHintWarn]}>
-              {vaWarning ? 'Pemakaian mencapai 80% batas. ' : ''}
-              {monitoredCount} perangkat terpantau. Perkiraan VA, bukan pengganti MCB.
+              {vaWarning ? t('home_va_warning_prefix') : ''}
+              {t('home_va_hint', { count: monitoredCount })}
             </Text>
           </View>
         ) : null}
@@ -262,17 +263,15 @@ export function HomeScreen({
         <View style={styles.offlineBanner}>
           <View style={styles.flex}>
             <Text style={styles.offlineTitle}>
-              {status === 'connecting' ? 'Menyambungkan ke broker MQTT...' : 'Belum terhubung ke broker MQTT'}
+              {status === 'connecting' ? t('home_offline_connecting_title') : t('home_offline_title')}
             </Text>
             <Text style={styles.offlineText}>
-              {status === 'connecting'
-                ? 'Perangkat akan muncul otomatis setelah koneksi siap.'
-                : 'Tekan tombol + untuk memindai broker & perangkat lokal di Wi-Fi ini.'}
+              {status === 'connecting' ? t('home_offline_connecting_body') : t('home_offline_body')}
             </Text>
           </View>
           {status !== 'connecting' ? (
             <Button
-              label="Sambungkan"
+              label={t('common_connect')}
               tone="secondary"
               compact
               icon={<Wifi size={14} color={colors.text} strokeWidth={2.4} />}
@@ -283,8 +282,8 @@ export function HomeScreen({
       ) : null}
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Perangkat</Text>
-        <Text style={styles.deviceCount}>{config.devices.length} terpasang</Text>
+        <Text style={styles.sectionTitle}>{t('home_section_devices')}</Text>
+        <Text style={styles.deviceCount}>{t('home_devices_paired', { count: config.devices.length })}</Text>
       </View>
 
       <ScrollView
@@ -295,7 +294,7 @@ export function HomeScreen({
         {roomList.map((item) => (
           <Chip
             key={item}
-            label={item === 'Semua' ? 'Semua Perangkat' : item}
+            label={item === 'Semua' ? t('common_all_devices') : roomLabel(item)}
             active={activeRoom === item}
             onPress={() => setRoom(item)}
           />
@@ -306,11 +305,11 @@ export function HomeScreen({
         <Card style={styles.emptyWrap}>
           <EmptyHint
             icon={<House size={32} color={colors.silver} strokeWidth={1.8} />}
-            title="Rumah Anda masih sepi"
-            body="Tekan tombol + di pojok kanan atas untuk memindai perangkat pintar di Wi-Fi lokal. Tanpa login, tanpa cloud."
+            title={t('home_empty_title')}
+            body={t('home_empty_body')}
             action={
               <Button
-                label="Tambah Perangkat"
+                label={t('home_empty_action')}
                 tone="primary"
                 icon={<Plus size={18} color={colors.onSilver} strokeWidth={2.5} />}
                 onPress={onOpenDiscovery}
@@ -321,8 +320,8 @@ export function HomeScreen({
       ) : filteredDevices.length === 0 ? (
         <EmptyHint
           icon={<Sofa size={32} color={colors.silver} strokeWidth={1.8} />}
-          title="Belum ada perangkat di ruangan ini"
-          body="Pindah ke tab Semua Perangkat atau tambahkan perangkat baru lalu pilih ruangan ini."
+          title={t('home_room_empty_title')}
+          body={t('home_room_empty_body')}
         />
       ) : devicePages.length > 1 ? (
         <>
@@ -380,15 +379,15 @@ export function HomeScreen({
       )}
 
       <View style={[styles.sectionHeader, styles.sceneSectionHeader]}>
-        <Text style={styles.sectionTitle}>Tap-to-Run</Text>
+        <Text style={styles.sectionTitle}>{t('home_section_tap_to_run')}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Tambah skenario"
+          accessibilityLabel={t('home_add_scene_a11y')}
           onPress={onAddScene}
           style={({ pressed }) => [styles.sectionActionWrap, pressed && { opacity: 0.7 }]}
         >
           <Plus size={15} color={colors.silver} strokeWidth={2.4} />
-          <Text style={styles.sectionAction}>Skenario</Text>
+          <Text style={styles.sectionAction}>{t('home_section_scenes')}</Text>
         </Pressable>
       </View>
       <ScrollView
@@ -414,17 +413,17 @@ export function HomeScreen({
               <Text style={styles.sceneName} numberOfLines={1}>
                 {scene.name}
               </Text>
-              <Text style={styles.sceneCount}>{scene.actions.length} aksi</Text>
+              <Text style={styles.sceneCount}>{t('home_scene_actions_count', { count: scene.actions.length })}</Text>
             </View>
           </Pressable>
         ))}
         <Pressable onPress={onAddScene} style={styles.sceneAddPill}>
           <Plus size={18} color={colors.muted} strokeWidth={2.2} />
-          <Text style={styles.sceneAddText}>Baru</Text>
+          <Text style={styles.sceneAddText}>{t('home_scene_new')}</Text>
         </Pressable>
       </ScrollView>
       {config.scenes.length > 0 ? (
-        <Text style={styles.sceneHint}>Ketuk skenario untuk menjalankan • tahan untuk mengedit</Text>
+        <Text style={styles.sceneHint}>{t('home_scene_hint')}</Text>
       ) : null}
       <View style={{ height: spacing.lg }} />
     </ScrollView>

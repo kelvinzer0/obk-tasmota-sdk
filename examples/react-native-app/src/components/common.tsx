@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { colors, radii, shadows, spacing } from '../theme';
+import { t } from '../i18n';
 
 export function ModalHeader({
   title,
@@ -48,7 +49,7 @@ export function ModalHeader({
       {onClose ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Tutup"
+          accessibilityLabel={t('common_close')}
           onPress={onClose}
           style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.6 }]}
         >

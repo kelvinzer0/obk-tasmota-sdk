@@ -25,6 +25,7 @@ import type { ConnectResult, ConnectionStatus } from '../useTasmotaDevices';
 import { Button, Chip, Input, Pill } from './ui';
 import { FullScreenModal } from './common';
 import { Radar } from './Radar';
+import { iconLabel, roomLabel, t } from '../i18n';
 
 type Phase = 'connecting' | 'discovering' | 'results' | 'pair';
 
@@ -63,7 +64,7 @@ export function DiscoveryModal({
   onOpenAuth: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>('connecting');
-  const [radarLabel, setRadarLabel] = useState('Menyiapkan pemindaian...');
+  const [radarLabel, setRadarLabel] = useState(t('discovery_radar_preparing'));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [found, setFound] = useState<DiscoveredDevice[]>([]);
   const [selected, setSelected] = useState<DiscoveredDevice | null>(null);
@@ -87,7 +88,7 @@ export function DiscoveryModal({
   const runDiscovery = useCallback(
     async (session: number) => {
       setPhaseSafe('discovering');
-      setRadarLabel('Memindai perangkat di Wi-Fi lokal...');
+      setRadarLabel(t('discovery_radar_scanning'));
       setErrorMsg(null);
       setShowBrokerForm(false);
       try {
@@ -96,7 +97,7 @@ export function DiscoveryModal({
         const devices = await onDiscover(3600);
         if (session !== sessionRef.current) return;
         setFound(devices);
-        setRadarLabel('Pemindaian selesai');
+        setRadarLabel(t('discovery_radar_done'));
         setPhaseSafe('results');
       } catch (err) {
         if (session !== sessionRef.current) return;
@@ -114,16 +115,14 @@ export function DiscoveryModal({
       setErrorMsg(null);
       setShowBrokerForm(false);
       setPhaseSafe('connecting');
-      setRadarLabel('Mencari broker MQTT di jaringan lokal...');
+      setRadarLabel(t('discovery_radar_finding_broker'));
       try {
         let target = { ...cfg, url: cfg.url.trim() };
         if (!target.url) {
           const discoveredUrl = await findLocalBroker();
           if (session !== sessionRef.current) return;
           if (!discoveredUrl) {
-            setErrorMsg(
-              'Broker MQTT lokal belum ditemukan otomatis. Masukkan alamat broker atau gunakan QR berbagi dari perangkat lain.',
-            );
+            setErrorMsg(t('discovery_broker_not_found'));
             setShowBrokerForm(true);
             return;
           }
@@ -131,7 +130,7 @@ export function DiscoveryModal({
           setBrokerForm(target);
           onBrokerChange(target);
         }
-        setRadarLabel('Menyambungkan ke broker MQTT...');
+        setRadarLabel(t('discovery_radar_connecting'));
         const result = await onConnect(target.url, target.username, target.password);
         if (session !== sessionRef.current) return;
         if (result.ok) {
@@ -139,12 +138,12 @@ export function DiscoveryModal({
           return;
         }
         if (result.authRequired) {
-          setRadarLabel('Broker memerlukan username & password');
+          setRadarLabel(t('discovery_radar_auth_needed'));
           setShowBrokerForm(false);
           onOpenAuth();
           return;
         }
-        setErrorMsg(result.error ?? 'Gagal tersambung ke broker MQTT');
+        setErrorMsg(result.error ?? t('discovery_broker_connect_failed'));
         setShowBrokerForm(true);
       } finally {
         busyRef.current = false;
@@ -195,7 +194,7 @@ export function DiscoveryModal({
   useEffect(() => {
     if (!visible) return;
     if (needsAuth && phaseRef.current === 'connecting') {
-      setRadarLabel('Broker memerlukan username & password');
+      setRadarLabel(t('discovery_radar_auth_needed'));
     }
     if (error && phaseRef.current === 'connecting' && showBrokerForm) {
       setErrorMsg(error);
@@ -209,7 +208,7 @@ export function DiscoveryModal({
       username: brokerForm.username.trim(),
     };
     if (!next.url) {
-      setErrorMsg('Alamat broker MQTT belum diisi');
+      setErrorMsg(t('discovery_broker_address_required'));
       return;
     }
     setBrokerForm(next);
@@ -228,7 +227,7 @@ export function DiscoveryModal({
 
   const pickDevice = (device: DiscoveredDevice) => {
     setSelected(device);
-    const defaultName = device.name?.trim() || `Perangkat ${device.topic}`;
+    const defaultName = device.name?.trim() || t('discovery_default_device_name', { topic: device.topic });
     setName(defaultName);
     setRoom((current) => (ROOMS as readonly string[]).includes(current) ? current : ROOMS[0]);
     setIcon(inferDeviceIcon(defaultName, device.topic));
@@ -247,7 +246,7 @@ export function DiscoveryModal({
   const finishPairing = async () => {
     if (!selected || pairing) return;
     if (!name.trim()) {
-      setErrorMsg('Beri nama perangkat terlebih dahulu');
+      setErrorMsg(t('discovery_device_name_required'));
       return;
     }
     setPairing(true);
@@ -275,47 +274,43 @@ export function DiscoveryModal({
   return (
     <FullScreenModal
       visible={visible}
-      title="Tambah Perangkat"
-      subtitle="Hubungkan perangkat pintar tanpa login cloud"
+      title={t('discovery_title')}
+      subtitle={t('discovery_subtitle')}
       onClose={onClose}
     >
       <View style={styles.stepRow}>
         <View style={[styles.stepDot, styles.stepDotActive]} />
-        <Text style={styles.stepLabel}>1. Pilih perangkat</Text>
+        <Text style={styles.stepLabel}>{t('discovery_step_pick')}</Text>
         <View style={styles.stepLine} />
         <View style={[styles.stepDot, phase === 'pair' && styles.stepDotActive]} />
-        <Text style={styles.stepLabel}>2. Nama & ruangan</Text>
+        <Text style={styles.stepLabel}>{t('discovery_step_name_room')}</Text>
       </View>
 
       {phase === 'connecting' || phase === 'discovering' ? (
         <View style={styles.center}>
           <Radar active label={radarLabel} size={232} />
           <Text style={styles.scanHint}>
-            {phase === 'discovering'
-              ? 'Mencari perangkat Tasmota dan OpenBeken yang mengirim pesan discovery di broker MQTT.'
-              : 'Pastikan HP terhubung ke Wi-Fi yang sama dengan broker MQTT lokal.'}
+            {phase === 'discovering' ? t('discovery_scan_hint_discovering') : t('discovery_scan_hint_connecting')}
           </Text>
           {waitingAuth ? (
             <View style={styles.authBox}>
               <View style={styles.authTitleRow}>
                 <LockKeyhole size={18} color={colors.warnText} strokeWidth={2.1} />
-                <Text style={styles.authTitle}>Broker membutuhkan autentikasi</Text>
+                <Text style={styles.authTitle}>{t('discovery_auth_box_title')}</Text>
               </View>
-              <Text style={styles.authText}>
-                Masukkan username dan password MQTT untuk melanjutkan pemindaian perangkat.
-              </Text>
-              <Button label="Masukkan Kredensial" tone="primary" onPress={onOpenAuth} />
+              <Text style={styles.authText}>{t('discovery_auth_box_text')}</Text>
+              <Button label={t('discovery_enter_credentials')} tone="primary" onPress={onOpenAuth} />
             </View>
           ) : null}
           {phase === 'connecting' && status === 'connecting' ? (
             <View style={styles.inlineLoading}>
               <ActivityIndicator color={colors.silver} size="small" />
-              <Text style={styles.inlineLoadingText}>Menyambungkan...</Text>
+              <Text style={styles.inlineLoadingText}>{t('common_connecting_ellipsis')}</Text>
             </View>
           ) : null}
           {phase === 'connecting' && showBrokerForm ? (
             <View style={styles.formCard}>
-              <Text style={styles.formTitle}>Ubah alamat broker</Text>
+              <Text style={styles.formTitle}>{t('discovery_change_broker_address')}</Text>
               {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
               <BrokerFields
                 value={brokerForm}
@@ -331,10 +326,8 @@ export function DiscoveryModal({
         <View>
           <View style={styles.resultsHeader}>
             <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>Perangkat Terdeteksi</Text>
-              <Text style={styles.sectionSubtitle}>
-                Ketuk perangkat baru untuk memberi nama dan memilih ruangan.
-              </Text>
+              <Text style={styles.sectionTitle}>{t('discovery_detected_title')}</Text>
+              <Text style={styles.sectionSubtitle}>{t('discovery_detected_subtitle')}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -343,14 +336,14 @@ export function DiscoveryModal({
               style={({ pressed }) => [styles.retryChip, pressed && { opacity: 0.72 }]}
             >
               <RefreshCw size={14} color={colors.text} strokeWidth={2.2} />
-              <Text style={styles.retryChipText}>Pindai</Text>
+              <Text style={styles.retryChipText}>{t('discovery_scan_again')}</Text>
             </Pressable>
           </View>
 
           {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
           {showBrokerForm ? (
             <View style={styles.formCard}>
-              <Text style={styles.formTitle}>Koneksi broker gagal</Text>
+              <Text style={styles.formTitle}>{t('discovery_broker_failed_title')}</Text>
               <BrokerFields value={brokerForm} onChange={setBrokerForm} onSubmit={submitBrokerForm} />
             </View>
           ) : null}
@@ -360,11 +353,8 @@ export function DiscoveryModal({
               <View style={styles.emptyIconWrap}>
                 <Search size={30} color={colors.muted} strokeWidth={1.9} />
               </View>
-              <Text style={styles.emptyTitle}>Belum ada perangkat baru</Text>
-              <Text style={styles.emptyText}>
-                Pastikan mode discovery perangkat aktif dan perangkat berada di broker MQTT yang sama.
-                Kamu juga bisa menambahkannya lewat topic client secara manual.
-              </Text>
+              <Text style={styles.emptyTitle}>{t('discovery_empty_title')}</Text>
+              <Text style={styles.emptyText}>{t('discovery_empty_body')}</Text>
             </View>
           ) : (
             <View style={styles.list}>
@@ -388,7 +378,7 @@ export function DiscoveryModal({
                         {device.name || device.topic}
                       </Text>
                       <Text style={styles.deviceTopic} numberOfLines={1}>
-                        Topic: {device.topic}
+                        {t('discovery_topic_line', { topic: device.topic })}
                       </Text>
                       <View style={styles.pillRow}>
                         <Pill
@@ -407,7 +397,7 @@ export function DiscoveryModal({
 
           <Pressable onPress={() => setShowManual((v) => !v)} style={styles.manualToggle}>
             <Text style={styles.manualToggleText}>
-              {showManual ? 'Tutup tambah manual' : 'Tambah berdasarkan topic manual'}
+              {showManual ? t('discovery_close_manual') : t('discovery_add_manual')}
             </Text>
           </Pressable>
           {showManual ? (
@@ -415,13 +405,13 @@ export function DiscoveryModal({
               <Input
                 value={manualTopic}
                 onChangeText={setManualTopic}
-                placeholder="mis. saklar1"
+                placeholder={t('discovery_manual_placeholder')}
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={styles.flex}
               />
               <Button
-                label="Tambah"
+                label={t('common_add')}
                 tone="secondary"
                 compact
                 disabled={!manualTopic.trim()}
@@ -432,7 +422,7 @@ export function DiscoveryModal({
 
           {status !== 'connected' && !showBrokerForm ? (
             <Button
-              label="Tampilkan Pengaturan Broker"
+              label={t('discovery_show_broker_settings')}
               tone="ghost"
               onPress={() => setShowBrokerForm(true)}
               style={{ marginTop: 12 }}
@@ -456,31 +446,31 @@ export function DiscoveryModal({
                 {selected.name || selected.topic}
               </Text>
               <Text style={styles.deviceTopic} numberOfLines={1}>
-                Topic client: {selected.topic}
+                {t('discovery_topic_client_line', { topic: selected.topic })}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.fieldLabel}>Nama perangkat</Text>
+          <Text style={styles.fieldLabel}>{t('discovery_device_name_label')}</Text>
           <Input
             value={name}
             onChangeText={(text) => {
               setName(text);
               if (selected) setIcon(inferDeviceIcon(text, selected.topic));
             }}
-            placeholder="mis. Lampu Kamar"
+            placeholder={t('discovery_device_name_placeholder')}
             autoCapitalize="words"
             maxLength={40}
           />
 
-          <Text style={styles.fieldLabel}>Pilih ruangan</Text>
+          <Text style={styles.fieldLabel}>{t('discovery_room_label')}</Text>
           <View style={styles.wrapRow}>
             {ROOMS.map((item) => (
-              <Chip key={item} label={item} active={room === item} onPress={() => setRoom(item)} />
+              <Chip key={item} label={roomLabel(item)} active={room === item} onPress={() => setRoom(item)} />
             ))}
           </View>
 
-          <Text style={styles.fieldLabel}>Ikon perangkat</Text>
+          <Text style={styles.fieldLabel}>{t('discovery_icon_label')}</Text>
           <View style={styles.wrapRow}>
             {ICON_OPTIONS.map((item) => {
               const active = icon === item.key;
@@ -498,7 +488,7 @@ export function DiscoveryModal({
                     color={active ? colors.text : colors.muted}
                   />
                   <Text style={[styles.iconChoiceText, active && styles.iconChoiceTextActive]}>
-                    {item.label}
+                    {iconLabel(item.key)}
                   </Text>
                 </Pressable>
               );
@@ -509,7 +499,7 @@ export function DiscoveryModal({
 
           <View style={styles.pairActions}>
             <Button
-              label="Kembali"
+              label={t('common_back')}
               tone="secondary"
               onPress={() => {
                 setErrorMsg(null);
@@ -518,7 +508,7 @@ export function DiscoveryModal({
               style={styles.flex}
             />
             <Button
-              label={pairing ? 'Menyimpan...' : 'Selesai'}
+              label={pairing ? t('common_saving_ellipsis') : t('common_done')}
               tone="primary"
               loading={pairing}
               disabled={pairing || !name.trim()}
@@ -545,19 +535,19 @@ function BrokerFields({
     <View>
       <View style={styles.wrapRow}>
         <Chip
-          label="Lokal / LAN"
+          label={t('settings_connection_local')}
           icon={<House size={14} color={colors.muted} strokeWidth={2} />}
           active={value.mode === 'local'}
           onPress={() => onChange({ ...value, mode: 'local' })}
         />
         <Chip
-          label="Cloud MQTT"
+          label={t('settings_connection_cloud')}
           icon={<Cloud size={14} color={colors.muted} strokeWidth={2} />}
           active={value.mode === 'cloud'}
           onPress={() => onChange({ ...value, mode: 'cloud' })}
         />
       </View>
-      <Text style={styles.fieldLabel}>Alamat broker MQTT</Text>
+      <Text style={styles.fieldLabel}>{t('discovery_broker_address_label')}</Text>
       <Input
         value={value.url}
         onChangeText={(url) => onChange({ ...value, url })}
@@ -566,33 +556,33 @@ function BrokerFields({
         autoCorrect={false}
         keyboardType="url"
       />
-      <Text style={styles.fieldLabel}>Username (opsional)</Text>
+      <Text style={styles.fieldLabel}>{t('discovery_username_optional')}</Text>
       <Input
         value={value.username}
         onChangeText={(username) => onChange({ ...value, username })}
-        placeholder="username MQTT"
+        placeholder={t('discovery_username_placeholder')}
         autoCapitalize="none"
         autoCorrect={false}
       />
-      <Text style={styles.fieldLabel}>Password (opsional)</Text>
+      <Text style={styles.fieldLabel}>{t('discovery_password_optional')}</Text>
       <Input
         value={value.password}
         onChangeText={(password) => onChange({ ...value, password })}
-        placeholder="password MQTT"
+        placeholder={t('discovery_password_placeholder')}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry
       />
       <Button
-        label="Coba Sambungkan"
+        label={t('discovery_try_connect')}
         tone="primary"
         onPress={onSubmit}
         style={{ marginTop: spacing.lg }}
       />
       <Text style={styles.tinyHint}>
         {hasNativeTcp()
-          ? 'MQTT TCP langsung (port 1883) aktif di APK ini; ws:// dan wss:// juga didukung.'
-          : 'Mode Expo Go hanya mendukung WebSocket ws:// atau wss://. Build APK untuk MQTT TCP langsung.'}
+          ? t('discovery_tcp_hint_native')
+          : t('discovery_tcp_hint_expo')}
       </Text>
     </View>
   );

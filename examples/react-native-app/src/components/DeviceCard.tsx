@@ -5,6 +5,7 @@ import type { PairedDevice } from '../types';
 import { DeviceGlyph } from '../icons';
 import { colors, radii, shadows, silverGradient, spacing } from '../theme';
 import { formatRupiah } from '../format';
+import { roomLabel, t } from '../i18n';
 import {
   devicePowerState,
   formatWatt,
@@ -38,16 +39,18 @@ export function DeviceCard({
   const unresponsive = Boolean(live?.powerUnresponsive?.[1]);
   const poweredOn = isOn && !offline;
   const status = !connected
-    ? 'Terputus'
+    ? t('state_disconnected')
     : !live
-      ? 'Menyambungkan...'
+      ? t('state_connecting_ellipsis')
       : live.online === false
-        ? 'Offline'
+        ? t('state_offline')
         : unresponsive
-          ? 'Tidak merespons'
+          ? t('state_unresponsive')
           : isOn
-            ? `Nyala${metrics.hasPower && metrics.powerW > 0 ? ` • ${formatWatt(metrics.powerW)}` : ''}`
-            : 'Mati';
+            ? metrics.hasPower && metrics.powerW > 0
+              ? t('device_state_on_power', { state: t('state_on'), power: formatWatt(metrics.powerW) })
+              : t('state_on')
+            : t('state_off');
 
   const handleToggle = (event: GestureResponderEvent) => {
     event.stopPropagation();
@@ -84,7 +87,7 @@ export function DeviceCard({
         <Pressable
           accessibilityRole="switch"
           accessibilityState={{ checked: isOn, disabled: offline || pending }}
-          accessibilityLabel={`Toggle ${meta.name}`}
+          accessibilityLabel={t('device_toggle_a11y', { name: meta.name })}
           disabled={offline || pending}
           onPress={handleToggle}
           style={[
@@ -112,7 +115,7 @@ export function DeviceCard({
         {meta.name}
       </Text>
       <Text style={styles.room} numberOfLines={1}>
-        {meta.room}
+        {roomLabel(meta.room)}
       </Text>
 
       <View style={styles.statusRow}>
@@ -129,12 +132,12 @@ export function DeviceCard({
           ]}
           numberOfLines={1}
         >
-          {pending ? 'Mengirim...' : status}
+          {pending ? t('state_sending_ellipsis') : status}
         </Text>
       </View>
       {costToday !== undefined ? (
         <Text style={styles.cost} numberOfLines={1}>
-          ≈ {formatRupiah(costToday)} hari ini
+          {t('device_cost_today', { cost: formatRupiah(costToday) })}
         </Text>
       ) : null}
     </Pressable>

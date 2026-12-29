@@ -2,13 +2,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { House, Timer, User, type LucideIcon } from 'lucide-react-native';
 import { colors, radii, shadows, spacing } from '../theme';
+import { t } from '../i18n';
 
 export type TabKey = 'home' | 'automation' | 'settings';
 
-const TABS: { key: TabKey; label: string; Icon: LucideIcon }[] = [
-  { key: 'home', label: 'Beranda', Icon: House },
-  { key: 'automation', label: 'Otomasi', Icon: Timer },
-  { key: 'settings', label: 'Saya', Icon: User },
+const TABS: { key: TabKey; labelKey: string; Icon: LucideIcon }[] = [
+  { key: 'home', labelKey: 'tab_home', Icon: House },
+  { key: 'automation', labelKey: 'tab_automation', Icon: Timer },
+  { key: 'settings', labelKey: 'tab_settings', Icon: User },
 ];
 
 export function TabBar({
@@ -24,7 +25,7 @@ export function TabBar({
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
       <View style={styles.bar}>
-        {TABS.map(({ key, label, Icon }) => {
+        {TABS.map(({ key, labelKey, Icon }) => {
           const selected = active === key;
           const count = badge?.[key] ?? 0;
           return (
@@ -54,7 +55,7 @@ export function TabBar({
                 minimumFontScale={0.8}
                 maxFontSizeMultiplier={1.3}
               >
-                {label}
+                {t(labelKey)}
               </Text>
             </Pressable>
           );

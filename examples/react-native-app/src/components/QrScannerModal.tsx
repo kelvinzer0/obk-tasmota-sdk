@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { colors, radii, spacing } from '../theme';
 import { Button } from './ui';
 import { FullScreenModal } from './common';
+import { t } from '../i18n';
 
 export function QrScannerModal({
   visible,
@@ -33,35 +34,33 @@ export function QrScannerModal({
   return (
     <FullScreenModal
       visible={visible}
-      title="Pindai QR Backup"
-      subtitle="Arahkan kamera ke QR backup rumah dari tab Bagikan."
+      title={t('qr_scan_title')}
+      subtitle={t('qr_scan_subtitle')}
       onClose={onClose}
       scroll={false}
       contentStyle={styles.modalContent}
-      footer={<Button label="Tutup" tone="secondary" onPress={onClose} />}
+      footer={<Button label={t('common_close')} tone="secondary" onPress={onClose} />}
     >
       {!visible ? (
         <View style={styles.center} />
       ) : !permission ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.silver} />
-          <Text style={styles.hint}>Menyiapkan kamera...</Text>
+          <Text style={styles.hint}>{t('qr_camera_preparing')}</Text>
         </View>
       ) : !permission.granted ? (
         <View style={styles.center}>
-          <Text style={styles.title}>Izin kamera diperlukan</Text>
-          <Text style={styles.hint}>
-            Kamera hanya dipakai untuk memindai QR backup rumah. Tidak ada gambar yang disimpan.
-          </Text>
+          <Text style={styles.title}>{t('qr_camera_permission_title')}</Text>
+          <Text style={styles.hint}>{t('qr_camera_permission_body')}</Text>
           {permission.canAskAgain ? (
             <Button
-              label="Izinkan Kamera"
+              label={t('qr_camera_allow')}
               tone="primary"
               onPress={() => void requestPermission()}
               style={styles.permissionButton}
             />
           ) : (
-            <Text style={styles.hint}>Aktifkan izin kamera di Pengaturan aplikasi, lalu coba lagi.</Text>
+            <Text style={styles.hint}>{t('qr_camera_permission_settings')}</Text>
           )}
         </View>
       ) : (
@@ -82,7 +81,7 @@ export function QrScannerModal({
           />
           <View pointerEvents="none" style={styles.overlay}>
             <View style={styles.frame} />
-            <Text style={styles.overlayText}>Letakkan QR di dalam kotak</Text>
+            <Text style={styles.overlayText}>{t('qr_camera_overlay')}</Text>
           </View>
         </View>
       )}

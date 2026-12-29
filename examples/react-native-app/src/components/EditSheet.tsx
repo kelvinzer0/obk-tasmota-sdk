@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { colors, radii, spacing } from '../theme';
 import { Button } from './ui';
+import { t } from '../i18n';
 
 export function SheetInput({
   right,
@@ -42,7 +43,7 @@ export function EditSheet({
   subtitle,
   onClose,
   onSave,
-  saveLabel = 'Simpan',
+  saveLabel = t('common_save'),
   saveDisabled,
   loading,
   error,
@@ -101,7 +102,7 @@ export function EditSheet({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tutup"
+            accessibilityLabel={t('common_close')}
             onPress={onClose}
             style={({ pressed }) => [styles.close, pressed && { opacity: 0.7 }]}
           >

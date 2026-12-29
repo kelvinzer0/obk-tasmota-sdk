@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { t } from './i18n';
 import type { Firmware } from 'obk-tasmota-mqtt';
 import {
   ROOMS,
@@ -95,7 +96,7 @@ const sanitizeScene = (value: unknown): Scene | null => {
     : [];
   return {
     id,
-    name: asString(s.name, 'Skenario'),
+    name: asString(s.name, t('default_scene_name')),
     emoji: asString(s.emoji, '⚡'),
     actions,
   };
@@ -200,7 +201,7 @@ const sanitizeAutomation = (value: unknown): AutomationRule | null => {
 
   let action: AutomationRule['action'] | null = null;
   if (ac.type === 'notify') {
-    action = { type: 'notify', message: asString(ac.message, 'Notifikasi rumah pintar') };
+    action = { type: 'notify', message: asString(ac.message, t('default_notification_message')) };
   } else if (ac.type === 'device') {
     const deviceTopic = asString(ac.deviceTopic).trim();
     const kind = ac.action === 'ON' || ac.action === 'OFF' || ac.action === 'TOGGLE' ? ac.action : null;
@@ -210,7 +211,7 @@ const sanitizeAutomation = (value: unknown): AutomationRule | null => {
 
   return {
     id: asString(a.id) || `automation_${Date.now()}`,
-    name: asString(a.name, 'Otomasi'),
+    name: asString(a.name, t('default_automation_name')),
     enabled: asBoolean(a.enabled, true),
     trigger,
     action,
@@ -343,18 +344,18 @@ export function buildBackupJson(
 
 export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>): AppConfig {
   const text = raw.trim();
-  if (!text) throw new Error('Data kosong');
+  if (!text) throw new Error(t('storage_error_empty'));
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('Format JSON tidak valid');
+    throw new Error(t('storage_error_invalid_json'));
   }
   const root = asRecord(parsed);
-  if (!root) throw new Error('Backup harus berupa objek JSON');
+  if (!root) throw new Error(t('storage_error_not_object'));
   const isShare = root.type === SHARE_TYPE;
   let configRoot = isShare && asRecord(root.config) ? asRecord(root.config) : root;
-  if (!configRoot) throw new Error('Struktur file backup tidak dikenali');
+  if (!configRoot) throw new Error(t('storage_error_unknown_structure'));
 
   const invalid = (message: string): never => {
     throw new Error(message);
@@ -362,28 +363,28 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
 
   // Backup dari aplikasi selalu memuat konfigurasi broker dan daftar perangkat.
   if (!('broker' in configRoot) || !('devices' in configRoot)) {
-    invalid('File bukan backup rumah pintar yang valid: broker atau perangkat tidak ditemukan');
+    invalid(t('storage_error_missing_broker_devices'));
   }
   if ('houseName' in configRoot && typeof configRoot.houseName !== 'string') {
-    invalid('Nama rumah pada backup harus berupa teks');
+    invalid(t('storage_error_house_name_text'));
   }
   if ('preferences' in configRoot && !asRecord(configRoot.preferences)) {
-    invalid('Preferensi pada backup tidak valid');
+    invalid(t('storage_error_invalid_preferences'));
   }
   if ('energyHistory' in configRoot && !asRecord(configRoot.energyHistory)) {
-    invalid('Riwayat energi pada backup tidak valid');
+    invalid(t('storage_error_invalid_energy_history'));
   }
 
   const rawBroker = asRecord(configRoot.broker);
-  if (!rawBroker) invalid('Konfigurasi broker pada backup tidak valid');
+  if (!rawBroker) invalid(t('storage_error_invalid_broker'));
   if (rawBroker) {
     if (rawBroker.mode !== undefined && rawBroker.mode !== 'local' && rawBroker.mode !== 'cloud') {
-      invalid('Mode broker pada backup tidak valid');
+      invalid(t('storage_error_invalid_broker_mode'));
     }
-    if (typeof rawBroker.url !== 'string') invalid('Alamat broker pada backup harus berupa teks');
+    if (typeof rawBroker.url !== 'string') invalid(t('storage_error_broker_url_text'));
     for (const key of ['username', 'password'] as const) {
       if (key in rawBroker && typeof rawBroker[key] !== 'string') {
-        invalid(`Kolom ${key} broker pada backup harus berupa teks`);
+        invalid(t('storage_error_broker_field_text', { field: key }));
       }
     }
   }
@@ -391,9 +392,9 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
   for (const key of ['devices', 'scenes', 'schedules', 'timers', 'automations'] as const) {
     if (!(key in configRoot)) continue;
     const list = configRoot[key];
-    if (!Array.isArray(list)) invalid(`Bagian "${key}" pada backup harus berupa daftar`);
+    if (!Array.isArray(list)) invalid(t('storage_error_section_list', { section: key }));
     for (const item of list as unknown[]) {
-      if (!asRecord(item)) invalid(`Isi daftar "${key}" pada backup tidak valid`);
+      if (!asRecord(item)) invalid(t('storage_error_section_item', { section: key }));
     }
   }
 
@@ -402,17 +403,17 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
     for (const item of devices) {
       const device = asRecord(item)!;
       if (typeof device.topic !== 'string' || !device.topic.trim()) {
-        invalid('Setiap perangkat pada backup harus memiliki topic');
+        invalid(t('storage_error_device_topic'));
       }
       if ('name' in device && typeof device.name !== 'string') {
-        invalid('Nama perangkat pada backup harus berupa teks');
+        invalid(t('storage_error_device_name_text'));
       }
       if (
         device.firmware !== undefined &&
         device.firmware !== 'tasmota' &&
         device.firmware !== 'openbeken'
       ) {
-        invalid('Firmware perangkat pada backup tidak dikenal');
+        invalid(t('storage_error_device_firmware'));
       }
       if (
         device.lastTotalKwh !== undefined &&
@@ -420,7 +421,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           !Number.isFinite(device.lastTotalKwh) ||
           device.lastTotalKwh < 0)
       ) {
-        invalid('Total kWh terakhir pada backup tidak valid');
+        invalid(t('storage_error_device_last_total'));
       }
       if (
         device.lastSyncAt !== undefined &&
@@ -428,7 +429,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           !Number.isFinite(device.lastSyncAt) ||
           device.lastSyncAt <= 0)
       ) {
-        invalid('Waktu sinkronisasi terakhir pada backup tidak valid');
+        invalid(t('storage_error_device_last_sync'));
       }
     }
   }
@@ -442,10 +443,10 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
         typeof scene.name !== 'string' ||
         !Array.isArray(scene.actions)
       ) {
-        invalid('Skenario pada backup tidak valid');
+        invalid(t('storage_error_scene_invalid'));
       }
       if ('emoji' in scene && typeof scene.emoji !== 'string') {
-        invalid('Emoji skenario pada backup harus berupa teks');
+        invalid(t('storage_error_scene_emoji'));
       }
       for (const actionItem of scene.actions as unknown[]) {
         const action = asRecord(actionItem);
@@ -455,7 +456,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           !action.deviceTopic.trim() ||
           (action.action !== 'ON' && action.action !== 'OFF' && action.action !== 'TOGGLE')
         ) {
-          invalid('Aksi skenario pada backup tidak valid');
+          invalid(t('storage_error_scene_action'));
         }
       }
     }
@@ -473,16 +474,16 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
         !/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.time) ||
         (schedule.action !== 'ON' && schedule.action !== 'OFF')
       ) {
-        invalid('Jadwal pada backup tidak valid');
+        invalid(t('storage_error_schedule_invalid'));
       }
       if ('days' in schedule && (typeof schedule.days !== 'string' || !/^[01]{7}$/.test(schedule.days))) {
-        invalid('Hari jadwal pada backup tidak valid');
+        invalid(t('storage_error_schedule_days'));
       }
       if ('enabled' in schedule && typeof schedule.enabled !== 'boolean') {
-        invalid('Status jadwal pada backup tidak valid');
+        invalid(t('storage_error_schedule_enabled'));
       }
       if ('firmwareStored' in schedule && typeof schedule.firmwareStored !== 'boolean') {
-        invalid('Status firmware jadwal pada backup tidak valid');
+        invalid(t('storage_error_schedule_firmware_stored'));
       }
       if (
         schedule.firmwareIndex !== undefined &&
@@ -491,7 +492,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           schedule.firmwareIndex < 1 ||
           schedule.firmwareIndex > 16)
       ) {
-        invalid('Indeks timer firmware jadwal pada backup tidak valid');
+        invalid(t('storage_error_schedule_firmware_index'));
       }
     }
   }
@@ -512,35 +513,35 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
         !Number.isFinite(timer.minutes) ||
         timer.minutes <= 0
       ) {
-        invalid('Timer pada backup tidak valid');
+        invalid(t('storage_error_timer_invalid'));
       }
       if (
         timer.channel !== undefined &&
         (typeof timer.channel !== 'number' || !Number.isInteger(timer.channel) || timer.channel < 1 || timer.channel > 32)
       ) {
-        invalid('Channel timer pada backup tidak valid');
+        invalid(t('storage_error_timer_channel'));
       }
       if (
         timer.firmware !== undefined &&
         timer.firmware !== 'tasmota' &&
         timer.firmware !== 'openbeken'
       ) {
-        invalid('Firmware timer pada backup tidak dikenal');
+        invalid(t('storage_error_timer_firmware'));
       }
       if ('firmwareStored' in timer && typeof timer.firmwareStored !== 'boolean') {
-        invalid('Status firmware timer pada backup tidak valid');
+        invalid(t('storage_error_timer_firmware_stored'));
       }
       if (
         timer.ruleSlot !== undefined &&
         (typeof timer.ruleSlot !== 'number' || !Number.isInteger(timer.ruleSlot) || timer.ruleSlot < 1 || timer.ruleSlot > 3)
       ) {
-        invalid('Slot rule timer pada backup tidak valid');
+        invalid(t('storage_error_timer_rule_slot'));
       }
       if (
         timer.timerIndex !== undefined &&
         (typeof timer.timerIndex !== 'number' || !Number.isInteger(timer.timerIndex) || timer.timerIndex < 1 || timer.timerIndex > 8)
       ) {
-        invalid('Indeks RuleTimer pada backup tidak valid');
+        invalid(t('storage_error_timer_index'));
       }
       if (
         timer.repeatingId !== undefined &&
@@ -549,7 +550,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           timer.repeatingId < 1 ||
           timer.repeatingId > 1_000_000)
       ) {
-        invalid('ID repeating event pada backup tidak valid');
+        invalid(t('storage_error_timer_repeating_id'));
       }
       if (
         timer.uptimeAtStart !== undefined &&
@@ -557,7 +558,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           !Number.isFinite(timer.uptimeAtStart) ||
           timer.uptimeAtStart < 0)
       ) {
-        invalid('Uptime timer pada backup tidak valid');
+        invalid(t('storage_error_timer_uptime'));
       }
     }
   }
@@ -574,12 +575,12 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
         !trigger ||
         !action
       ) {
-        invalid('Otomasi pada backup tidak valid');
+        invalid(t('storage_error_automation_invalid'));
       }
       if ('enabled' in automation && typeof automation.enabled !== 'boolean') {
-        invalid('Status otomasi pada backup tidak valid');
+        invalid(t('storage_error_automation_enabled'));
       }
-      if (!trigger || !action) invalid('Otomasi pada backup tidak valid');
+      if (!trigger || !action) invalid(t('storage_error_automation_invalid'));
       const tr: Record<string, unknown> = trigger!;
       const ac: Record<string, unknown> = action!;
       let validTrigger = false;
@@ -610,7 +611,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           Number.isFinite(tr.minutes) &&
           tr.minutes >= 1;
       }
-      if (!validTrigger) invalid('Pemicu otomasi pada backup tidak valid');
+      if (!validTrigger) invalid(t('storage_error_automation_trigger'));
 
       let validAction = false;
       if (ac.type === 'notify') {
@@ -621,18 +622,18 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
           ac.deviceTopic.trim().length > 0 &&
           (ac.action === 'ON' || ac.action === 'OFF' || ac.action === 'TOGGLE');
       }
-      if (!validAction) invalid('Aksi otomasi pada backup tidak valid');
+      if (!validAction) invalid(t('storage_error_automation_action'));
     }
   }
 
   const energyHistory = asRecord(configRoot.energyHistory);
   if (energyHistory) {
     for (const points of Object.values(energyHistory)) {
-      if (!Array.isArray(points)) invalid('Riwayat energi pada backup harus berupa daftar');
+      if (!Array.isArray(points)) invalid(t('storage_error_energy_list'));
       for (const pointItem of points as unknown[]) {
         const point = asRecord(pointItem);
         if (!point || typeof point.date !== 'string' || typeof point.kwh !== 'number') {
-          invalid('Data riwayat energi pada backup tidak valid');
+          invalid(t('storage_error_energy_data'));
         }
       }
     }
@@ -644,7 +645,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
       if (key in preferences) {
         const value = preferences[key];
         if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-          invalid('Preferensi energi pada backup tidak valid');
+          invalid(t('storage_error_energy_preferences'));
         }
       }
     }
@@ -660,7 +661,7 @@ export function parseImportedConfig(raw: string, fallback?: Partial<AppConfig>):
 
   const config = normalizeConfig(configRoot, fallback);
   if (isShare && !config.broker.url) {
-    throw new Error('QR/backup tidak memiliki konfigurasi broker MQTT');
+    throw new Error(t('storage_error_share_missing_broker'));
   }
   return config;
 }

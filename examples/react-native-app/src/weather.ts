@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export type WeatherIconKind =
   | 'sun'
   | 'moon'
@@ -47,13 +49,13 @@ const formatTemp = (tempC?: number) =>
   tempC !== undefined && Number.isFinite(tempC) ? `${Math.round(tempC)}°C` : null;
 
 export function loadingWeatherSummary(): WeatherSummary {
-  return { icon: 'cloud', label: 'Memuat cuaca...', temp: null, source: 'loading' };
+  return { icon: 'cloud', label: t('weather_loading'), temp: null, source: 'loading' };
 }
 
 export function fallbackWeatherSummary(tempC?: number): WeatherSummary {
   return {
     icon: 'cloud',
-    label: 'Cuaca tidak tersedia',
+    label: t('weather_unavailable'),
     temp: formatTemp(tempC),
     tempC,
     source: 'fallback',
@@ -65,68 +67,68 @@ export function weatherConditionFromCode(
   code: number,
   isDay: boolean,
 ): { icon: WeatherIconKind; label: string } {
-  if (!Number.isFinite(code)) return { icon: 'cloud', label: 'Cuaca tidak diketahui' };
+  if (!Number.isFinite(code)) return { icon: 'cloud', label: t('weather_unknown') };
   switch (Math.trunc(code)) {
     case 0:
       return isDay
-        ? { icon: 'sun', label: 'Cerah' }
-        : { icon: 'moon', label: 'Malam cerah' };
+        ? { icon: 'sun', label: t('weather_clear') }
+        : { icon: 'moon', label: t('weather_clear_night') };
     case 1:
       return isDay
-        ? { icon: 'partly-cloudy-day', label: 'Cerah berawan' }
-        : { icon: 'partly-cloudy-night', label: 'Malam cerah berawan' };
+        ? { icon: 'partly-cloudy-day', label: t('weather_mostly_clear') }
+        : { icon: 'partly-cloudy-night', label: t('weather_mostly_clear_night') };
     case 2:
       return isDay
-        ? { icon: 'partly-cloudy-day', label: 'Berawan sebagian' }
-        : { icon: 'partly-cloudy-night', label: 'Malam berawan sebagian' };
+        ? { icon: 'partly-cloudy-day', label: t('weather_partly_cloudy') }
+        : { icon: 'partly-cloudy-night', label: t('weather_partly_cloudy_night') };
     case 3:
-      return { icon: 'cloud', label: 'Berawan' };
+      return { icon: 'cloud', label: t('weather_cloudy') };
     case 45:
     case 48:
-      return { icon: 'fog', label: 'Berkabut' };
+      return { icon: 'fog', label: t('weather_fog') };
     case 51:
-      return { icon: 'drizzle', label: 'Gerimis ringan' };
+      return { icon: 'drizzle', label: t('weather_light_drizzle') };
     case 53:
-      return { icon: 'drizzle', label: 'Gerimis' };
+      return { icon: 'drizzle', label: t('weather_drizzle') };
     case 55:
-      return { icon: 'drizzle', label: 'Gerimis lebat' };
+      return { icon: 'drizzle', label: t('weather_dense_drizzle') };
     case 56:
     case 57:
-      return { icon: 'drizzle', label: 'Gerimis beku' };
+      return { icon: 'drizzle', label: t('weather_freezing_drizzle') };
     case 61:
-      return { icon: 'rain', label: 'Hujan ringan' };
+      return { icon: 'rain', label: t('weather_slight_rain') };
     case 63:
-      return { icon: 'rain', label: 'Hujan sedang' };
+      return { icon: 'rain', label: t('weather_moderate_rain') };
     case 65:
-      return { icon: 'rain', label: 'Hujan lebat' };
+      return { icon: 'rain', label: t('weather_heavy_rain') };
     case 66:
     case 67:
-      return { icon: 'rain', label: 'Hujan beku' };
+      return { icon: 'rain', label: t('weather_freezing_rain') };
     case 71:
-      return { icon: 'snow', label: 'Salju ringan' };
+      return { icon: 'snow', label: t('weather_slight_snow') };
     case 73:
-      return { icon: 'snow', label: 'Salju sedang' };
+      return { icon: 'snow', label: t('weather_moderate_snow') };
     case 75:
-      return { icon: 'snow', label: 'Salju lebat' };
+      return { icon: 'snow', label: t('weather_heavy_snow') };
     case 77:
-      return { icon: 'snow', label: 'Butiran salju' };
+      return { icon: 'snow', label: t('weather_snow_grains') };
     case 80:
-      return { icon: 'rain', label: 'Hujan lokal ringan' };
+      return { icon: 'rain', label: t('weather_light_showers') };
     case 81:
-      return { icon: 'rain', label: 'Hujan lokal sedang' };
+      return { icon: 'rain', label: t('weather_moderate_showers') };
     case 82:
-      return { icon: 'rain', label: 'Hujan lokal lebat' };
+      return { icon: 'rain', label: t('weather_violent_showers') };
     case 85:
-      return { icon: 'snow', label: 'Hujan salju ringan' };
+      return { icon: 'snow', label: t('weather_slight_snow_showers') };
     case 86:
-      return { icon: 'snow', label: 'Hujan salju lebat' };
+      return { icon: 'snow', label: t('weather_heavy_snow_showers') };
     case 95:
-      return { icon: 'storm', label: 'Badai petir' };
+      return { icon: 'storm', label: t('weather_thunderstorm') };
     case 96:
     case 99:
-      return { icon: 'storm', label: 'Badai petir dengan hujan es' };
+      return { icon: 'storm', label: t('weather_thunderstorm_hail') };
     default:
-      return { icon: 'cloud', label: 'Cuaca tidak diketahui' };
+      return { icon: 'cloud', label: t('weather_unknown') };
   }
 }
 
@@ -155,7 +157,7 @@ export function weatherUrlForCoordinates(latitude: number, longitude: number): s
     longitude < -180 ||
     longitude > 180
   ) {
-    throw new RangeError('Koordinat lokasi tidak valid');
+    throw new RangeError(t('weather_invalid_coordinates'));
   }
   const lat = Number(latitude.toFixed(4));
   const lon = Number(longitude.toFixed(4));
@@ -179,14 +181,14 @@ export async function fetchWeatherByCoordinates(
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) throw new Error(`Cuaca gagal dimuat (${response.status})`);
+    if (!response.ok) throw new Error(t('weather_fetch_failed', { status: response.status }));
     const data = (await response.json()) as OpenMeteoResponse;
     const current = data.current ?? {};
     const legacy = data.current_weather ?? {};
     const tempC = numberOf(current.temperature_2m) ?? numberOf(legacy.temperature);
     const code = numberOf(current.weather_code) ?? numberOf(legacy.weathercode);
     if (tempC === undefined || code === undefined) {
-      throw new Error('Respons cuaca tidak lengkap');
+      throw new Error(t('weather_incomplete_response'));
     }
     const dayValue = numberOf(current.is_day) ?? numberOf(legacy.is_day) ?? 1;
     return weatherSummaryFromReading(code, dayValue === 1, tempC, options.now ?? Date.now());

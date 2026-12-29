@@ -1,5 +1,6 @@
 import { NativeModules } from 'react-native';
 import * as Network from 'expo-network';
+import { t } from './i18n';
 
 export type BrokerProtocol = 'mqtt' | 'mqtts' | 'ws' | 'wss';
 
@@ -17,7 +18,7 @@ export function parseBrokerUrl(raw: string): {
 } {
   const value = normalizeBrokerUrl(raw);
   const match = /^([a-z][a-z0-9+.-]*):\/\/(\[[^\]]+\]|[^/:?#]+)(?::(\d+))?/i.exec(value);
-  if (!match) throw new Error('URL broker tidak valid');
+  if (!match) throw new Error(t('broker_invalid_url'));
   const scheme = match[1].toLowerCase();
   let protocol: BrokerProtocol;
   if (scheme === 'wss') protocol = 'wss';
@@ -107,7 +108,7 @@ export function createTcpWebSocketFactory(
     const tcp = loadTcpModule();
     if (!tcp) {
       throw new Error(
-        'Modul TCP native tidak tersedia. Gunakan APK/dev build atau URL broker ws://...',
+        t('broker_tcp_unavailable'),
       );
     }
 
@@ -140,7 +141,7 @@ export function createTcpWebSocketFactory(
       },
       send(data) {
         if (closed || ws.readyState !== 1 || !socket) {
-          throw new Error('Koneksi TCP belum terbuka');
+          throw new Error(t('broker_tcp_not_open'));
         }
         try {
           if (typeof data === 'string') {
@@ -257,10 +258,10 @@ export function createTcpWebSocketFactory(
       emit('error', { message, error: err });
       finish(1006, message);
     });
-    socket.on('close', () => finish(1006, 'koneksi ditutup broker'));
+    socket.on('close', () => finish(1006, t('broker_tcp_closed')));
 
     connectTimer = setTimeout(() => {
-      const message = 'Timeout koneksi TCP (10 detik)';
+      const message = t('broker_tcp_timeout');
       if (closed) return;
       emit('error', { message });
       finish(1006, message);

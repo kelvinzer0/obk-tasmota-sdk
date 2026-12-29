@@ -4,6 +4,7 @@ import { LockKeyhole } from 'lucide-react-native';
 import { colors, radii, spacing } from '../theme';
 import { Button, Input } from './ui';
 import { CenterModal } from './common';
+import { t } from '../i18n';
 
 export function AuthModal({
   visible,
@@ -30,12 +31,12 @@ export function AuthModal({
   return (
     <CenterModal
       visible={visible}
-      title="Autentikasi Broker"
-      subtitle="Broker MQTT ini meminta username dan password."
+      title={t('auth_title')}
+      subtitle={t('auth_subtitle')}
       onClose={onClose}
       footer={
         <Button
-          label={loading ? 'Menyambungkan...' : 'Sambungkan'}
+          label={loading ? t('common_connecting_ellipsis') : t('common_connect')}
           tone="primary"
           loading={loading}
           disabled={loading || !username.trim()}
@@ -48,23 +49,23 @@ export function AuthModal({
           <LockKeyhole size={32} color={colors.silver} strokeWidth={1.8} />
         </View>
         <Text style={styles.hint}>
-          Kredensial hanya disimpan di perangkat ini dan tidak dikirim ke cloud mana pun.
+          {t('auth_hint')}
         </Text>
       </View>
-      <Text style={styles.label}>Username MQTT</Text>
+      <Text style={styles.label}>{t('auth_username_label')}</Text>
       <Input
         value={username}
         onChangeText={setUsername}
-        placeholder="mis. kelvin"
+        placeholder={t('auth_username_placeholder')}
         autoCapitalize="none"
         autoCorrect={false}
         editable={!loading}
       />
-      <Text style={styles.label}>Password MQTT</Text>
+      <Text style={styles.label}>{t('auth_password_label')}</Text>
       <Input
         value={password}
         onChangeText={setPassword}
-        placeholder="Password broker"
+        placeholder={t('auth_password_placeholder')}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry

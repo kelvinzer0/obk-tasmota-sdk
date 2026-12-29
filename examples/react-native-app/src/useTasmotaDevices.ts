@@ -4,6 +4,7 @@ import { TasmotaClient, type Device, type DiscoveredDevice, type Firmware } from
 import { createTcpWebSocketFactory, hasNativeTcp, isTcpUrl, normalizeBrokerUrl, parseBrokerUrl } from './mqttTcp';
 import { defaultNtpServer, defaultNtpTimezoneOffset } from './defaults';
 import { getDeviceClock, isLiveEnergyField } from './metrics';
+import { t } from './i18n';
 
 /** Interval minimum sebelum auto-konfigurasi NTP dikirim ulang untuk perangkat yang sama. */
 const AUTO_NTP_RETRY_MS = 30_000;
@@ -351,14 +352,13 @@ export function useTasmotaDevices() {
     async (rawUrl: string, username: string, password: string): Promise<ConnectResult> => {
       const url = normalizeBrokerUrl(rawUrl);
       if (!/^(mqtts?|wss?|ssl|tls):\/\//i.test(url)) {
-        const message = 'URL broker tidak valid. Gunakan mqtt://IP:1883 atau ws://IP:9001.';
+        const message = t('broker_invalid_url_format');
         setError(message);
         return { ok: false, error: message };
       }
 
       if (isTcpUrl(url) && !hasNativeTcp()) {
-        const message =
-          'Koneksi MQTT TCP langsung membutuhkan build APK/dev build (modul TCP native). Di Expo Go gunakan broker dengan WebSocket ws://IP:9001.';
+        const message = t('broker_tcp_requires_build');
         setError(message);
         updateStatus('disconnected');
         return { ok: false, error: message };
@@ -396,7 +396,7 @@ export function useTasmotaDevices() {
         const client = await TasmotaClient.connect(url, options as ConnectOptions);
         if (generation !== generationRef.current) {
           await client.close().catch(() => undefined);
-          return { ok: false, error: 'Koneksi dibatalkan' };
+          return { ok: false, error: t('common_connection_canceled') };
         }
 
         clientRef.current = client;
@@ -426,13 +426,13 @@ export function useTasmotaDevices() {
         return { ok: true };
       } catch (err) {
         if (generation !== generationRef.current) {
-          return { ok: false, error: 'Koneksi dibatalkan' };
+          return { ok: false, error: t('common_connection_canceled') };
         }
         const rawMessage = messageOf(err);
         const authRequired = isAuthErrorMessage(rawMessage);
         const friendly = authRequired
-          ? 'Broker membutuhkan username dan password MQTT.'
-          : `Gagal tersambung ke broker. Periksa alamat broker dan jaringan Wi-Fi. (${rawMessage})`;
+          ? t('broker_auth_required')
+          : t('broker_connect_failed_detail', { error: rawMessage });
         updateStatus('disconnected');
         setNeedsAuth(authRequired);
         setError(friendly);
@@ -460,9 +460,9 @@ export function useTasmotaDevices() {
       meta: { name?: string; mac?: string; fullTopic?: string; source?: Firmware } = {},
     ): Promise<DeviceView> => {
       const client = clientRef.current;
-      if (!client) throw new Error('MQTT belum tersambung');
+      if (!client) throw new Error(t('broker_not_connected_error'));
       const topic = rawTopic.trim();
-      if (!topic) throw new Error('Topic perangkat kosong');
+      if (!topic) throw new Error(t('attachment_topic_empty'));
 
       const existing = entriesRef.current.get(topic);
       if (existing) {
@@ -484,7 +484,7 @@ export function useTasmotaDevices() {
         firmware: meta.source,
         fullTopic: meta.fullTopic || undefined,
       });
-      if (clientRef.current !== client) throw new Error('Koneksi berubah saat menambahkan perangkat');
+      if (clientRef.current !== client) throw new Error(t('attach_connection_changed'));
 
       const entry: DeviceEntry = {
         device,
@@ -552,7 +552,7 @@ export function useTasmotaDevices() {
   const discoverDevices = useCallback(async (durationMs = 3000): Promise<DiscoveredDevice[]> => {
     const client = clientRef.current;
     if (!client) {
-      const message = 'Hubungkan ke broker MQTT terlebih dahulu';
+      const message = t('discover_connect_first');
       setError(message);
       throw new Error(message);
     }
@@ -564,8 +564,8 @@ export function useTasmotaDevices() {
       if (clientRef.current !== client) return [];
       setInfo(
         found.length === 0
-          ? 'Tidak ada perangkat baru ditemukan di jaringan ini.'
-          : `Ditemukan ${found.length} perangkat di jaringan lokal.`,
+          ? t('discover_none_found')
+          : t('discover_found_count', { count: found.length }),
       );
       return found;
     } catch (err) {
@@ -581,11 +581,11 @@ export function useTasmotaDevices() {
     async (topic: string, channel: number, on: boolean): Promise<boolean> => {
       const entry = entriesRef.current.get(topic);
       if (!entry || !clientRef.current || statusRef.current !== 'connected') {
-        setError('Broker MQTT belum tersambung');
+        setError(t('broker_not_connected_lower'));
         return false;
       }
       if (entry.device.state.online === false) {
-        setError('Perangkat sedang offline');
+        setError(t('device_offline_error'));
         return false;
       }
 
@@ -629,7 +629,7 @@ export function useTasmotaDevices() {
               },
             };
           });
-          setError('Tidak merespons');
+          setError(t('state_unresponsive'));
           resolve(false);
         }, 5000);
         pendingRef.current.set(key, {
@@ -705,7 +705,7 @@ export function useTasmotaDevices() {
       if (!entry) return false;
       const command = name.trim();
       if (!command) {
-        setError('Nama perintah kosong');
+        setError(t('command_name_empty'));
         return false;
       }
       setError(null);
@@ -729,7 +729,7 @@ export function useTasmotaDevices() {
     ): Promise<{ ok: boolean; error?: string }> => {
       const entry = entriesRef.current.get(topic);
       if (!entry || statusRef.current !== 'connected') {
-        return { ok: false, error: 'Broker MQTT belum tersambung' };
+        return { ok: false, error: t('broker_not_connected_lower') };
       }
       try {
         await entry.device.timers.set(index, {
@@ -761,14 +761,14 @@ export function useTasmotaDevices() {
     async (topic: string, plan: CountdownTimerPlan): Promise<CountdownTimerResult> => {
       const entry = entriesRef.current.get(topic);
       if (!entry || statusRef.current !== 'connected') {
-        return { ok: false, error: 'Broker MQTT belum tersambung' };
+        return { ok: false, error: t('broker_not_connected_lower') };
       }
       if (entry.device.state.online === false) {
-        return { ok: false, error: 'Perangkat sedang offline' };
+        return { ok: false, error: t('device_offline_error') };
       }
       const seconds = Math.round(plan.seconds);
       if (!Number.isFinite(seconds) || seconds < 1) {
-        return { ok: false, error: 'Durasi timer tidak valid' };
+        return { ok: false, error: t('timer_duration_invalid_short') };
       }
       const channel = Math.max(1, Math.round(plan.channel || 1));
 
@@ -777,13 +777,13 @@ export function useTasmotaDevices() {
         try {
           firmware = await entry.device.detect(3000);
         } catch {
-          return { ok: false, error: 'Tidak merespons saat mendeteksi firmware' };
+          return { ok: false, error: t('firmware_detect_no_response') };
         }
       }
 
       if (firmware === 'tasmota') {
         if (seconds > 65535) {
-          return { ok: false, error: 'Durasi Tasmota maksimal 1092 menit (RuleTimer maksimal 65535 detik)' };
+          return { ok: false, error: t('timer_tasmota_max_duration') };
         }
         const usedRules = new Set((plan.usedRuleSlots ?? []).filter((n) => n >= 1 && n <= 3));
         const usedTimers = new Set((plan.usedTimerIndexes ?? []).filter((n) => n >= 1 && n <= 8));
@@ -810,8 +810,8 @@ export function useTasmotaDevices() {
           return {
             ok: false,
             error: sawTimeout
-              ? 'Tidak merespons saat memeriksa slot Rule'
-              : 'Semua slot Rule Tasmota (1–3) sudah terpakai',
+              ? t('timer_rule_slot_timeout')
+              : t('timer_rule_slots_full'),
           };
         }
 
@@ -827,7 +827,7 @@ export function useTasmotaDevices() {
           }
         }
         if (!timerIndex) {
-          return { ok: false, error: 'Semua slot RuleTimer Tasmota (1–8) sudah terpakai' };
+          return { ok: false, error: t('timer_ruletimer_slots_full') };
         }
 
         const rule = `ON Rules#Timer=${timerIndex} DO Power${channel} ${plan.action === 'ON' ? 'on' : 'off'} ENDON`;
@@ -852,7 +852,7 @@ export function useTasmotaDevices() {
       let repeatingId = 1;
       while (usedIds.has(repeatingId) && repeatingId <= 9999) repeatingId += 1;
       if (repeatingId > 9999) {
-        return { ok: false, error: 'ID event berulang OpenBeken sudah habis' };
+        return { ok: false, error: t('timer_repeating_ids_exhausted') };
       }
       const output = channel > 1 ? `POWER${channel}` : 'POWER';
       try {
@@ -878,10 +878,10 @@ export function useTasmotaDevices() {
     }): Promise<{ ok: boolean; error?: string }> => {
       const entry = entriesRef.current.get(timer.deviceTopic);
       if (!entry || statusRef.current !== 'connected') {
-        return { ok: false, error: 'Broker MQTT belum tersambung' };
+        return { ok: false, error: t('broker_not_connected_lower') };
       }
       if (entry.device.state.online === false) {
-        return { ok: false, error: 'Perangkat sedang offline' };
+        return { ok: false, error: t('device_offline_error') };
       }
       try {
         if (timer.firmware === 'openbeken' && timer.repeatingId) {

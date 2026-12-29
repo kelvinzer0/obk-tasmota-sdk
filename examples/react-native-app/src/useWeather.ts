@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
+import { t } from './i18n';
 import {
   fallbackWeatherSummary,
   fetchWeatherByCoordinates,
@@ -14,7 +15,7 @@ const LAST_LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Waktu mencari lokasi habis')), timeoutMs);
+    const timer = setTimeout(() => reject(new Error(t('weather_location_timeout'))), timeoutMs);
     promise.then(
       (value) => {
         clearTimeout(timer);

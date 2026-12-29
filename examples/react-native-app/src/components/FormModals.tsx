@@ -36,11 +36,12 @@ import { buildSharePayload } from '../storage';
 import { Button, Chip, Input } from './ui';
 import { CenterModal, FullScreenModal } from './common';
 import { SCENE_ICON_KEYS, SceneGlyph } from '../icons';
+import { roomLabel, t, weekdayLabel } from '../i18n';
 
 const TIME_PRESETS = ['06:00', '07:30', '18:00', '22:00', '23:00'];
 const TIMER_PRESETS = [5, 15, 30, 60, 120];
 const ACTION_KINDS: SceneActionKind[] = ['ON', 'OFF', 'TOGGLE'];
-const QR_WARNING = 'QR berisi username dan password MQTT. Bagikan hanya ke orang tepercaya.';
+const QR_WARNING = t('qr_warning');
 
 function ActionSelector({
   value,
@@ -56,7 +57,7 @@ function ActionSelector({
       {ACTION_KINDS.map((kind) => (
         <Chip
           key={kind}
-          label={kind === 'ON' ? 'Nyalakan' : kind === 'OFF' ? 'Matikan' : 'Balikkan'}
+          label={kind === 'ON' ? t('action_turn_on') : kind === 'OFF' ? t('action_turn_off') : t('action_toggle')}
           active={value === kind}
           onPress={() => onChange(allowNone && value === kind ? undefined : kind)}
           style={styles.actionSelectorChip}
@@ -132,42 +133,42 @@ export function SceneModal({
 
   const save = () => {
     if (!name.trim()) {
-      setError('Beri nama skenario terlebih dahulu');
+      setError(t('scene_name_required'));
       return;
     }
     const list: SceneAction[] = Object.entries(actions)
       .filter((entry): entry is [string, SceneActionKind] => Boolean(entry[1]))
       .map(([deviceTopic, action]) => ({ deviceTopic, action }));
     if (list.length === 0) {
-      setError('Pilih minimal satu aksi perangkat');
+      setError(t('scene_action_required'));
       return;
     }
     onSave({ name: name.trim(), emoji, actions: list });
   };
 
   const rows: { topic: string; label: string; sub: string }[] = [
-    { topic: '*', label: 'Semua perangkat', sub: 'Berlaku untuk seluruh perangkat terpasang' },
-    ...devices.map((d) => ({ topic: d.topic, label: d.name, sub: `${d.room} • ${d.topic}` })),
+    { topic: '*', label: t('format_all_devices'), sub: t('scene_all_devices_sub') },
+    ...devices.map((d) => ({ topic: d.topic, label: d.name, sub: `${roomLabel(d.room)} • ${d.topic}` })),
   ];
 
   return (
     <FullScreenModal
       visible={visible}
-      title={scene ? 'Edit Skenario' : 'Skenario Baru'}
-      subtitle="Satu ketuk, banyak aksi"
+      title={scene ? t('scene_edit_title') : t('scene_new_title')}
+      subtitle={t('scene_subtitle')}
       subtitleNumberOfLines={1}
       onClose={onClose}
-      footer={<Button label="Simpan Skenario" tone="primary" onPress={save} />}
+      footer={<Button label={t('scene_save')} tone="primary" onPress={save} />}
       footerStyle={{ paddingBottom: insets.bottom + spacing.lg }}
     >
-      <Text style={styles.fieldLabel}>Nama skenario</Text>
+      <Text style={styles.fieldLabel}>{t('scene_name_label')}</Text>
       <Input
         value={name}
         onChangeText={setName}
-        placeholder="mis. Mode Tidur"
+        placeholder={t('scene_name_placeholder')}
         maxLength={32}
       />
-      <Text style={styles.fieldLabel}>Ikon</Text>
+      <Text style={styles.fieldLabel}>{t('scene_icon_label')}</Text>
       <ScrollView
         ref={iconScrollRef}
         horizontal
@@ -181,7 +182,7 @@ export function SceneModal({
             <Pressable
               key={item}
               accessibilityRole="button"
-              accessibilityLabel={`Pilih ikon skenario ${index + 1}`}
+              accessibilityLabel={t('scene_icon_a11y', { index: index + 1 })}
               accessibilityState={{ selected }}
               onPress={() => {
                 setEmoji(item);
@@ -200,7 +201,7 @@ export function SceneModal({
       </ScrollView>
 
       <View style={styles.actionHeaderRow}>
-        <Text style={styles.fieldLabel}>Aksi perangkat</Text>
+        <Text style={styles.fieldLabel}>{t('scene_actions_label')}</Text>
         {rows.length > 1 ? (
           <Text style={styles.pagerCounter}>
             {actionPage + 1} / {rows.length}
@@ -246,9 +247,7 @@ export function SceneModal({
         </View>
       ) : null}
       {devices.length === 0 ? (
-        <Text style={styles.hint}>
-          Belum ada perangkat terpasang. Kamu bisa memakai opsi “Semua perangkat” dulu.
-        </Text>
+        <Text style={styles.hint}>{t('scene_empty_devices_hint')}</Text>
       ) : null}
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </FullScreenModal>
@@ -292,15 +291,15 @@ export function ScheduleModal({
 
   const save = async () => {
     if (!deviceTopic) {
-      setError('Pilih perangkat tujuan');
+      setError(t('schedule_device_required'));
       return;
     }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
-      setError('Format waktu harus HH:MM, misalnya 22:00');
+      setError(t('schedule_time_invalid'));
       return;
     }
     if (!days.some(Boolean)) {
-      setError('Pilih minimal satu hari');
+      setError(t('schedule_days_required'));
       return;
     }
     setSaving(true);
@@ -322,12 +321,12 @@ export function ScheduleModal({
   return (
     <FullScreenModal
       visible={visible}
-      title="Tambah Jadwal"
-      subtitle="Ditulis ke memori perangkat jika firmware mendukung"
+      title={t('schedule_add_title')}
+      subtitle={t('schedule_add_subtitle')}
       onClose={onClose}
       footer={
         <Button
-          label={saving ? 'Menyimpan...' : 'Simpan Jadwal'}
+          label={saving ? t('common_saving_ellipsis') : t('schedule_save')}
           tone="primary"
           loading={saving}
           disabled={saving}
@@ -335,9 +334,9 @@ export function ScheduleModal({
         />
       }
     >
-      <Text style={styles.fieldLabel}>Perangkat</Text>
+      <Text style={styles.fieldLabel}>{t('common_device_label')}</Text>
       {devices.length === 0 ? (
-        <Text style={styles.hint}>Tambahkan perangkat terlebih dahulu dari Beranda.</Text>
+        <Text style={styles.hint}>{t('common_add_device_first')}</Text>
       ) : (
         <View style={styles.wrapRow}>
           {devices.map((d) => (
@@ -351,7 +350,7 @@ export function ScheduleModal({
         </View>
       )}
 
-      <Text style={styles.fieldLabel}>Waktu (HH:MM)</Text>
+      <Text style={styles.fieldLabel}>{t('schedule_time_label')}</Text>
       <Input
         value={time}
         onChangeText={setTime}
@@ -366,12 +365,12 @@ export function ScheduleModal({
         ))}
       </View>
 
-      <Text style={styles.fieldLabel}>Ulangi pada hari</Text>
+      <Text style={styles.fieldLabel}>{t('schedule_repeat_days_label')}</Text>
       <View style={styles.chipRow}>
         {WEEKDAY_LABELS.map((label, index) => (
           <Chip
             key={`${label}-${index}`}
-            label={label}
+            label={weekdayLabel(index)}
             active={days[index]}
             onPress={() =>
               setDays((prev) => prev.map((value, i) => (i === index ? !value : value)))
@@ -380,16 +379,13 @@ export function ScheduleModal({
         ))}
       </View>
 
-      <Text style={styles.fieldLabel}>Aksi</Text>
+      <Text style={styles.fieldLabel}>{t('common_action_label')}</Text>
       <View style={styles.chipRow}>
-        <Chip label="Matikan" active={action === 'OFF'} onPress={() => setAction('OFF')} />
-        <Chip label="Nyalakan" active={action === 'ON'} onPress={() => setAction('ON')} />
+        <Chip label={t('action_turn_off')} active={action === 'OFF'} onPress={() => setAction('OFF')} />
+        <Chip label={t('action_turn_on')} active={action === 'ON'} onPress={() => setAction('ON')} />
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      <Text style={styles.hint}>
-        Tasmota: jadwal ditulis ke Timer1–Timer16 di firmware dan tetap berjalan tanpa aplikasi.
-        OpenBeken: jadwal disimpan lokal dan dijalankan saat aplikasi terhubung ke broker.
-      </Text>
+      <Text style={styles.hint}>{t('schedule_hint')}</Text>
     </FullScreenModal>
   );
 }
@@ -420,12 +416,12 @@ export function TimerModal({
 
   const save = () => {
     if (!deviceTopic) {
-      setError('Pilih perangkat tujuan');
+      setError(t('schedule_device_required'));
       return;
     }
     const value = Number(minutes.replace(',', '.'));
     if (!Number.isFinite(value) || value < 1 || value > 1440) {
-      setError('Isi durasi 1–1440 menit');
+      setError(t('timer_duration_invalid'));
       return;
     }
     onSave({ deviceTopic, action, minutes: Math.round(value) });
@@ -434,14 +430,14 @@ export function TimerModal({
   return (
     <FullScreenModal
       visible={visible}
-      title="Tambah Timer"
-      subtitle="Timer ditulis ke firmware perangkat"
+      title={t('timer_add_title')}
+      subtitle={t('timer_add_subtitle')}
       onClose={onClose}
-      footer={<Button label="Mulai Timer" tone="primary" onPress={save} />}
+      footer={<Button label={t('timer_start')} tone="primary" onPress={save} />}
     >
-      <Text style={styles.fieldLabel}>Perangkat</Text>
+      <Text style={styles.fieldLabel}>{t('common_device_label')}</Text>
       {devices.length === 0 ? (
-        <Text style={styles.hint}>Tambahkan perangkat terlebih dahulu dari Beranda.</Text>
+        <Text style={styles.hint}>{t('common_add_device_first')}</Text>
       ) : (
         <View style={styles.wrapRow}>
           {devices.map((d) => (
@@ -455,7 +451,7 @@ export function TimerModal({
         </View>
       )}
 
-      <Text style={styles.fieldLabel}>Durasi (menit)</Text>
+      <Text style={styles.fieldLabel}>{t('timer_duration_label')}</Text>
       <Input
         value={minutes}
         onChangeText={setMinutes}
@@ -467,23 +463,20 @@ export function TimerModal({
         {TIMER_PRESETS.map((preset) => (
           <Chip
             key={preset}
-            label={`${preset} m`}
+            label={t('timer_minutes_value', { count: preset })}
             active={minutes === String(preset)}
             onPress={() => setMinutes(String(preset))}
           />
         ))}
       </View>
 
-      <Text style={styles.fieldLabel}>Aksi</Text>
+      <Text style={styles.fieldLabel}>{t('common_action_label')}</Text>
       <View style={styles.chipRow}>
-        <Chip label="Matikan" active={action === 'OFF'} onPress={() => setAction('OFF')} />
-        <Chip label="Nyalakan" active={action === 'ON'} onPress={() => setAction('ON')} />
+        <Chip label={t('action_turn_off')} active={action === 'OFF'} onPress={() => setAction('OFF')} />
+        <Chip label={t('action_turn_on')} active={action === 'ON'} onPress={() => setAction('ON')} />
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      <Text style={styles.hint}>
-        Timer ditulis ke firmware perangkat dan tetap berjalan saat aplikasi ditutup. Aplikasi hanya
-        menampilkan sisa waktu; jika perangkat restart, timer dianggap hilang dan akan diberitahukan.
-      </Text>
+      <Text style={styles.hint}>{t('timer_modal_hint')}</Text>
     </FullScreenModal>
   );
 }
@@ -515,7 +508,7 @@ export function AutomationModal({
   const [actionType, setActionType] = useState<'device' | 'notify'>('device');
   const [targetTopic, setTargetTopic] = useState('');
   const [targetAction, setTargetAction] = useState<SceneActionKind>('OFF');
-  const [message, setMessage] = useState('Rumah pintar memberi notifikasi');
+  const [message, setMessage] = useState(t('automation_default_message'));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -538,19 +531,19 @@ export function AutomationModal({
     setActionType(action?.type === 'notify' ? 'notify' : 'device');
     setTargetTopic(action?.type === 'device' ? action.deviceTopic : devices[0]?.topic ?? '');
     setTargetAction(action?.type === 'device' ? action.action : 'OFF');
-    setMessage(action?.type === 'notify' ? action.message : 'Rumah pintar memberi notifikasi');
+    setMessage(action?.type === 'notify' ? action.message : t('automation_default_message'));
     setError(null);
   }, [visible, rule, devices]);
 
   const save = () => {
     if (!name.trim()) {
-      setError('Beri nama otomasi terlebih dahulu');
+      setError(t('automation_name_required'));
       return;
     }
     let trigger: AutomationTrigger;
     if (triggerType === 'time') {
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
-        setError('Format waktu harus HH:MM');
+        setError(t('automation_time_invalid'));
         return;
       }
       trigger = { type: 'time', time: time.trim() };
@@ -559,33 +552,33 @@ export function AutomationModal({
     } else if (triggerType === 'power') {
       const value = Number(threshold.replace(',', '.'));
       if (!powerTopic) {
-        setError('Pilih perangkat untuk pemicu daya');
+        setError(t('automation_power_device_required'));
         return;
       }
       if (!Number.isFinite(value) || value < 0) {
-        setError('Batas daya harus berupa angka Watt');
+        setError(t('automation_power_threshold_invalid'));
         return;
       }
       trigger = { type: 'power', deviceTopic: powerTopic, operator: powerOp, threshold: value };
     } else if (triggerType === 'state') {
       if (!stateTopic) {
-        setError('Pilih perangkat untuk pemicu status');
+        setError(t('automation_state_device_required'));
         return;
       }
       trigger = { type: 'state', deviceTopic: stateTopic, state: stateValue };
     } else {
       if (!completionTopic) {
-        setError('Pilih perangkat untuk deteksi selesai');
+        setError(t('automation_completion_device_required'));
         return;
       }
       const thresholdValue = Number(completionThreshold.replace(',', '.'));
       const minutesValue = Number(completionMinutes.replace(',', '.'));
       if (!Number.isFinite(thresholdValue) || thresholdValue < 0) {
-        setError('Ambang daya rendah harus berupa angka Watt');
+        setError(t('automation_completion_threshold_invalid'));
         return;
       }
       if (!Number.isFinite(minutesValue) || minutesValue < 1 || minutesValue > 1440) {
-        setError('Durasi daya rendah harus 1–1440 menit');
+        setError(t('automation_completion_duration_invalid'));
         return;
       }
       trigger = {
@@ -599,13 +592,13 @@ export function AutomationModal({
     let action: AutomationAction;
     if (actionType === 'notify') {
       if (!message.trim()) {
-        setError('Isi pesan notifikasi');
+        setError(t('automation_message_required'));
         return;
       }
       action = { type: 'notify', message: message.trim() };
     } else {
       if (!targetTopic) {
-        setError('Pilih perangkat target aksi');
+        setError(t('automation_target_required'));
         return;
       }
       action = { type: 'device', deviceTopic: targetTopic, action: targetAction };
@@ -628,47 +621,47 @@ export function AutomationModal({
   return (
     <FullScreenModal
       visible={visible}
-      title={rule ? 'Edit Otomasi' : 'Otomasi Baru'}
-      subtitle="Jika-Maka otomatis berdasarkan peristiwa rumah"
+      title={rule ? t('automation_edit_title') : t('automation_new_title')}
+      subtitle={t('automation_modal_subtitle')}
       onClose={onClose}
-      footer={<Button label="Simpan Otomasi" tone="primary" onPress={save} />}
+      footer={<Button label={t('automation_save')} tone="primary" onPress={save} />}
     >
-      <Text style={styles.fieldLabel}>Nama otomasi</Text>
+      <Text style={styles.fieldLabel}>{t('automation_name_label')}</Text>
       <Input
         value={name}
         onChangeText={setName}
-        placeholder="mis. Matikan penanak nasi saat matang"
+        placeholder={t('automation_name_placeholder')}
         maxLength={48}
       />
 
-      <Text style={styles.sectionLabel}>JIKA (Pemicu)</Text>
+      <Text style={styles.sectionLabel}>{t('automation_if_section')}</Text>
       <View style={styles.chipRow}>
         <Chip
-          label="Waktu"
+          label={t('automation_trigger_time')}
           icon={chipIcon(Clock)}
           active={triggerType === 'time'}
           onPress={() => setTriggerType('time')}
         />
         <Chip
-          label="Matahari terbenam"
+          label={t('automation_trigger_sunset')}
           icon={chipIcon(Sunset)}
           active={triggerType === 'sunset'}
           onPress={() => setTriggerType('sunset')}
         />
         <Chip
-          label="Batas daya"
+          label={t('automation_trigger_power')}
           icon={chipIcon(Zap)}
           active={triggerType === 'power'}
           onPress={() => setTriggerType('power')}
         />
         <Chip
-          label="Status perangkat"
+          label={t('automation_trigger_state')}
           icon={chipIcon(Power)}
           active={triggerType === 'state'}
           onPress={() => setTriggerType('state')}
         />
         <Chip
-          label="Selesai (daya rendah)"
+          label={t('automation_trigger_completion')}
           icon={chipIcon(Timer)}
           active={triggerType === 'completion'}
           onPress={() => setTriggerType('completion')}
@@ -677,7 +670,7 @@ export function AutomationModal({
 
       {triggerType === 'time' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Waktu setiap hari</Text>
+          <Text style={styles.fieldLabel}>{t('automation_time_label')}</Text>
           <Input
             value={time}
             onChangeText={setTime}
@@ -695,21 +688,19 @@ export function AutomationModal({
 
       {triggerType === 'sunset' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.hint}>
-            Pemicu berjalan sekali sehari saat matahari terbenam (perkiraan lokal pukul 18:00).
-          </Text>
+          <Text style={styles.hint}>{t('automation_sunset_hint')}</Text>
         </View>
       ) : null}
 
       {triggerType === 'power' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Perangkat dengan pengukuran daya</Text>
+          <Text style={styles.fieldLabel}>{t('automation_power_device_label')}</Text>
           {deviceChips(powerTopic, setPowerTopic)}
           <View style={styles.chipRow}>
-            <Chip label="Di atas" active={powerOp === 'above'} onPress={() => setPowerOp('above')} />
-            <Chip label="Di bawah" active={powerOp === 'below'} onPress={() => setPowerOp('below')} />
+            <Chip label={t('operator_above')} active={powerOp === 'above'} onPress={() => setPowerOp('above')} />
+            <Chip label={t('operator_below')} active={powerOp === 'below'} onPress={() => setPowerOp('below')} />
           </View>
-          <Text style={styles.fieldLabel}>Batas daya (Watt)</Text>
+          <Text style={styles.fieldLabel}>{t('automation_power_threshold_label')}</Text>
           <Input
             value={threshold}
             onChangeText={setThreshold}
@@ -721,27 +712,27 @@ export function AutomationModal({
 
       {triggerType === 'state' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Perangkat pemicu</Text>
+          <Text style={styles.fieldLabel}>{t('automation_state_device_label')}</Text>
           {deviceChips(stateTopic, setStateTopic)}
           <View style={styles.chipRow}>
-            <Chip label="Saat menyala" active={stateValue === 'ON'} onPress={() => setStateValue('ON')} />
-            <Chip label="Saat mati" active={stateValue === 'OFF'} onPress={() => setStateValue('OFF')} />
+            <Chip label={t('automation_state_on')} active={stateValue === 'ON'} onPress={() => setStateValue('ON')} />
+            <Chip label={t('automation_state_off')} active={stateValue === 'OFF'} onPress={() => setStateValue('OFF')} />
           </View>
         </View>
       ) : null}
 
       {triggerType === 'completion' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Perangkat yang dipantau (mis. penanak nasi / mesin cuci)</Text>
+          <Text style={styles.fieldLabel}>{t('automation_completion_device_label')}</Text>
           {deviceChips(completionTopic, setCompletionTopic)}
-          <Text style={styles.fieldLabel}>Ambang daya rendah (Watt)</Text>
+          <Text style={styles.fieldLabel}>{t('automation_completion_threshold_label')}</Text>
           <Input
             value={completionThreshold}
             onChangeText={setCompletionThreshold}
             placeholder="5"
             keyboardType="numeric"
           />
-          <Text style={styles.fieldLabel}>Daya rendah selama (menit)</Text>
+          <Text style={styles.fieldLabel}>{t('automation_completion_duration_label')}</Text>
           <Input
             value={completionMinutes}
             onChangeText={setCompletionMinutes}
@@ -749,24 +740,20 @@ export function AutomationModal({
             keyboardType="numeric"
             maxLength={4}
           />
-          <Text style={styles.hint}>
-            Notifikasi dikirim setelah daya berada di bawah ambang selama durasi tersebut. Pemantauan
-            berjalan saat aplikasi terbuka &amp; terhubung; untuk selalu aktif perlu rule di perangkat
-            atau server kecil di sebelah broker.
-          </Text>
+          <Text style={styles.hint}>{t('automation_completion_hint')}</Text>
         </View>
       ) : null}
 
-      <Text style={styles.sectionLabel}>MAKA (Aksi)</Text>
+      <Text style={styles.sectionLabel}>{t('automation_then_section')}</Text>
       <View style={styles.chipRow}>
         <Chip
-          label="Kontrol perangkat"
+          label={t('automation_action_device')}
           icon={chipIcon(Power)}
           active={actionType === 'device'}
           onPress={() => setActionType('device')}
         />
         <Chip
-          label="Kirim notifikasi"
+          label={t('automation_action_notify')}
           icon={chipIcon(Bell)}
           active={actionType === 'notify'}
           onPress={() => setActionType('notify')}
@@ -774,17 +761,17 @@ export function AutomationModal({
       </View>
       {actionType === 'device' ? (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Perangkat target</Text>
+          <Text style={styles.fieldLabel}>{t('automation_target_label')}</Text>
           {deviceChips(targetTopic, setTargetTopic)}
           <ActionSelector value={targetAction} onChange={(value) => value && setTargetAction(value)} />
         </View>
       ) : (
         <View style={styles.inlineCard}>
-          <Text style={styles.fieldLabel}>Pesan notifikasi</Text>
+          <Text style={styles.fieldLabel}>{t('automation_message_label')}</Text>
           <Input
             value={message}
             onChangeText={setMessage}
-            placeholder="mis. Daya penanak nasi sudah selesai"
+            placeholder={t('automation_message_placeholder')}
             maxLength={100}
           />
         </View>
@@ -817,11 +804,11 @@ export function QrModal({
   return (
     <CenterModal
       visible={visible}
-      title="Bagikan Rumah"
+      title={t('qr_share_title')}
       subtitle={
         acknowledged
-          ? 'Berisi daftar perangkat & kredensial broker MQTT lokal'
-          : 'Peringatan keamanan sebelum menampilkan QR'
+          ? t('qr_share_subtitle_ready')
+          : t('qr_share_subtitle_warning')
       }
       onClose={onClose}
     >
@@ -830,16 +817,16 @@ export function QrModal({
           <View style={styles.gateIconWrap}>
             <ShieldAlert size={34} color={colors.warn} strokeWidth={1.9} />
           </View>
-          <Text style={styles.gateTitle}>Peringatan QR</Text>
+          <Text style={styles.gateTitle}>{t('qr_warning_title')}</Text>
           <Text style={styles.gateBody}>{QR_WARNING}</Text>
           <View style={styles.gateList}>
-            <Text style={styles.gateListText}>• Username dan password broker MQTT</Text>
-            <Text style={styles.gateListText}>• Daftar perangkat, skenario, jadwal, dan otomasi</Text>
+            <Text style={styles.gateListText}>{t('qr_warning_item_credentials')}</Text>
+            <Text style={styles.gateListText}>{t('qr_warning_item_data')}</Text>
           </View>
           <View style={styles.gateActions}>
-            <Button label="Batal" tone="secondary" onPress={onClose} style={styles.flex} />
+            <Button label={t('common_cancel')} tone="secondary" onPress={onClose} style={styles.flex} />
             <Button
-              label="Tampilkan QR"
+              label={t('qr_show')}
               tone="primary"
               onPress={() => setAcknowledged(true)}
               style={styles.flex}
@@ -855,20 +842,20 @@ export function QrModal({
           <View style={styles.shareSummary}>
             <Text style={styles.shareHouse}>{config.houseName}</Text>
             <Text style={styles.shareMeta}>
-              {config.devices.length} perangkat • {config.scenes.length} skenario •{' '}
-              {config.automations.length} otomasi
+              {t('qr_share_summary', {
+                devices: config.devices.length,
+                scenes: config.scenes.length,
+                automations: config.automations.length,
+              })}
             </Text>
           </View>
           <View style={styles.qrWrap}>
             <QRCode value={payload} size={qrSize} backgroundColor={colors.white} color={colors.onSilver} ecl="M" />
           </View>
           <Text style={styles.qrBroker} numberOfLines={1}>
-            Broker: {config.broker.url || 'belum diatur'}
+            {t('qr_broker_line', { url: config.broker.url || t('common_not_configured_lower') })}
           </Text>
-          <Text style={styles.qrHint}>
-            Di ponsel lain buka Saya → Backup → Pulihkan → Pindai QR untuk memulihkan perangkat dan
-            akses broker.
-          </Text>
+          <Text style={styles.qrHint}>{t('qr_share_hint')}</Text>
         </>
       )}
     </CenterModal>
