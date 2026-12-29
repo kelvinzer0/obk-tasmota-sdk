@@ -162,7 +162,22 @@ Entry `package.json` memakai dependency `"obk-tasmota-mqtt": "file:../.."`, jadi
 ### Sinkronisasi jam perangkat (NTP)
 
 Agar counter harian OpenBeken/Tasmota rollover dengan benar di tengah malam dan `Time` valid untuk
-riwayat aplikasi, arahkan perangkat ke server NTP router (hanya jika router melayani NTP).
+riwayat aplikasi, aplikasi mengonfigurasi NTP otomatis saat perangkat tersambung (`attach`) atau
+saat aplikasi kembali aktif (`AppState active`) **jika jam perangkat belum valid** (`Time` kosong,
+`0000-00-00...`, atau tahun < 2024). Perangkat dengan jam valid tidak diubah.
+
+Perintah otomatis yang dikirim:
+
+- OpenBeken: `startDriver NTP`, `ntp_setServer 192.168.80.1`, `ntp_timeZoneOfs 7`
+- Tasmota: `NtpServer1 192.168.80.1`, `Timezone 7`
+
+Setelah mengirim konfigurasi, aplikasi meminta ulang `Status 8` untuk mengambil `Time` dan kWh
+terbaru. Konfigurasi yang gagal tidak dikirim berulang lebih cepat dari 30 detik, dan hanya dicoba
+lagi saat aplikasi tersambung/kembali aktif. Target default dapat diubah lewat `.env`:
+`EXPO_PUBLIC_NTP_SERVER` (default `192.168.80.1`) dan `EXPO_PUBLIC_NTP_TIMEZONE_OFFSET`
+(default `7` untuk WIB).
+
+Jika ingin mengatur manual di firmware:
 
 OpenBeken — tambahkan ke `autoexec.bat`:
 
@@ -180,8 +195,9 @@ Timezone 7
 ```
 
 Ganti `192.168.80.1` dengan alamat server NTP/router Anda dan `7` dengan offset zona waktu
-(Indonesia WIB = `7`). Perangkat dengan `Time` `0000-00-00...` atau tahun < 2024 akan dilewati
-sampai jamnya tersinkron.
+(Indonesia WIB = `7`). Pastikan router/server tersebut benar-benar melayani NTP. Perangkat dengan
+`Time` `0000-00-00...` atau tahun < 2024 akan dilewati untuk riwayat harian sampai jamnya
+tersinkron.
 - **Sunset** memakai perkiraan pukul **18:00 waktu lokal** (belum memakai API astronomi).
 - **Notifikasi** aturan otomasi memakai toast + notifikasi lokal sistem (izin notifikasi diminta
   saat diperlukan). Pemicu “deteksi selesai” memantau daya rendah beberapa menit dan hanya berjalan
@@ -231,8 +247,8 @@ dapat dijalankan manual di **Actions → Android APK Example → Run workflow**.
 - `App.tsx` — orkestrasi state (hydrate/save, auto-connect, attach/detach, mesin otomasi & timer,
   sinkronisasi kWh dari perangkat, checkpoint periode energi, optimistic action, toast, modal).
 - `src/useTasmotaDevices.ts` — hook SDK: koneksi MQTT/TCP, attach/detach, optimistic toggle dengan
-  rollback 5 detik, refresh `Status 8` saat tersambung/AppState `active`, timer firmware
-  Tasmota/OpenBeken.
+  rollback 5 detik, refresh `Status 8` saat tersambung/AppState `active`, auto-konfigurasi NTP
+  untuk jam belum sinkron, timer firmware Tasmota/OpenBeken.
 - `src/notifications.ts` — izin, channel Android, dan notifikasi lokal sistem.
 - `src/mqttTcp.ts` — adapter fake-WebSocket di atas TCP native, parsing URL broker, probe broker
   lokal (`findLocalBroker`).

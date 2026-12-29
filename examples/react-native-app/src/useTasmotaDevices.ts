@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { TasmotaClient, type Device, type DiscoveredDevice, type Firmware } from 'obk-tasmota-mqtt';
 import { createTcpWebSocketFactory, hasNativeTcp, isTcpUrl, normalizeBrokerUrl, parseBrokerUrl } from './mqttTcp';
-import { isLiveEnergyField } from './metrics';
+import { defaultNtpServer, defaultNtpTimezoneOffset } from './defaults';
+import { getDeviceClock, isLiveEnergyField } from './metrics';
+
+/** Interval minimum sebelum auto-konfigurasi NTP dikirim ulang untuk perangkat yang sama. */
+const AUTO_NTP_RETRY_MS = 30_000;
+/** Refresh Status 8 setelah perintah NTP untuk mengambil Time/kWh yang baru. */
+const AUTO_NTP_VERIFY_DELAYS_MS = [1_500, 5_000];
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
@@ -32,7 +38,16 @@ interface DeviceEntry {
   device: Device;
   meta: DeviceMeta;
   dispose?: () => void;
+  detectPromise?: Promise<Firmware>;
+  ntpInFlight?: boolean;
+  ntpLastAttemptAt?: number;
+  ntpVerifyTimers?: ReturnType<typeof setTimeout>[];
 }
+
+const clearNtpVerifyTimers = (entry: DeviceEntry) => {
+  for (const timer of entry.ntpVerifyTimers ?? []) clearTimeout(timer);
+  entry.ntpVerifyTimers = undefined;
+};
 
 interface PendingPower {
   timer: ReturnType<typeof setTimeout>;
@@ -176,63 +191,143 @@ export function useTasmotaDevices() {
   }, []);
 
   const clearDevices = useCallback(() => {
-    for (const entry of entriesRef.current.values()) entry.dispose?.();
+    for (const entry of entriesRef.current.values()) {
+      clearNtpVerifyTimers(entry);
+      entry.dispose?.();
+    }
     entriesRef.current.clear();
     clearAllPending(false);
     setDevices({});
   }, [clearAllPending]);
 
-  /** Ambil Status 8 (StatusSNS.Time + ENERGY) agar kWh & jam perangkat selalu sinkron. */
-  const refreshEnergy = useCallback(async (topic: string) => {
-    const entry = entriesRef.current.get(topic);
-    if (!entry) return;
+  const detectEntry = useCallback(async (entry: DeviceEntry): Promise<Firmware | undefined> => {
+    if (entry.device.firmware) return entry.device.firmware;
+    if (!entry.detectPromise) {
+      entry.detectPromise = entry.device.detect(4000).finally(() => {
+        entry.detectPromise = undefined;
+      });
+    }
     try {
-      const response = await entry.device.request('Status', 8, 'StatusSNS', 4000);
-      if (entriesRef.current.get(topic) !== entry) return;
-      const statusSns =
-        response?.StatusSNS && typeof response.StatusSNS === 'object'
-          ? (response.StatusSNS as Record<string, unknown>)
-          : undefined;
-      if (!statusSns) return;
-      const time = typeof statusSns.Time === 'string' ? statusSns.Time : undefined;
-      const energy =
-        statusSns.ENERGY && typeof statusSns.ENERGY === 'object'
-          ? (statusSns.ENERGY as Record<string, unknown>)
-          : undefined;
-      if (!energy && !time) return;
-
-      // STATUS8 membawa ENERGY tanpa broadcast tele/SENSOR; gabungkan ke sensors agar
-      // metrik V/A/W & kWh langsung tampil walau perangkat tidak mengirim telemetry berkala.
-      const previousSensors =
-        entry.device.state.sensors && typeof entry.device.state.sensors === 'object'
-          ? entry.device.state.sensors
-          : {};
-      const previousEnergy =
-        previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
-          ? (previousSensors.ENERGY as Record<string, unknown>)
-          : {};
-      // Status 8 yang lebih baru boleh menimpa kWh lama. Nilai live (watt/volt/ampere)
-      // dari telemetry/SENSOR tetap dipertahankan bila sudah ada.
-      const mergedEnergy: Record<string, unknown> = { ...previousEnergy, ...(energy ?? {}) };
-      for (const [key, value] of Object.entries(previousEnergy)) {
-        if (isLiveEnergyField(key)) mergedEnergy[key] = value;
-      }
-      entry.device.state.sensors = {
-        ...previousSensors,
-        ...(time ? { Time: time } : {}),
-        ...(Object.keys(mergedEnergy).length > 0 ? { ENERGY: mergedEnergy } : {}),
-      };
-      setDevices((prev) => ({
-        ...prev,
-        [topic]: {
-          ...snapshot(entry.device, entry.meta),
-          pendingPower: prev[topic]?.pendingPower,
-        },
-      }));
+      return await entry.detectPromise;
     } catch {
-      // Sebagian perangkat OpenBeken tidak menjawab Status 8; data tetap dari telemetry.
+      return undefined;
     }
   }, []);
+
+  const refreshEnergyRef = useRef<(topic: string) => Promise<void>>(async () => undefined);
+
+  /** Kirim sekali setelan NTP bila jam perangkat belum sinkron, lalu verifikasi Status 8. */
+  const configureNtpIfNeeded = useCallback(
+    async (topic: string, entry: DeviceEntry) => {
+      if (entriesRef.current.get(topic) !== entry || entry.ntpInFlight) return;
+      if (
+        entry.ntpLastAttemptAt !== undefined &&
+        Date.now() - entry.ntpLastAttemptAt < AUTO_NTP_RETRY_MS
+      ) {
+        return;
+      }
+
+      entry.ntpInFlight = true;
+      try {
+        const firmware = entry.device.firmware ?? (await detectEntry(entry));
+        if (!firmware || entriesRef.current.get(topic) !== entry) return;
+
+        // Bisa saja jam sudah tersinkron saat deteksi firmware selesai.
+        if (getDeviceClock(snapshot(entry.device, entry.meta)).valid) return;
+
+        entry.ntpLastAttemptAt = Date.now();
+        const commands: [string, string][] =
+          firmware === 'openbeken'
+            ? [
+                ['startDriver', 'NTP'],
+                ['ntp_setServer', defaultNtpServer],
+                ['ntp_timeZoneOfs', defaultNtpTimezoneOffset],
+              ]
+            : [
+                ['NtpServer1', defaultNtpServer],
+                ['Timezone', defaultNtpTimezoneOffset],
+              ];
+        for (const [name, payload] of commands) {
+          if (entriesRef.current.get(topic) !== entry) return;
+          await entry.device.run(name as Parameters<Device['run']>[0], payload);
+        }
+        if (entriesRef.current.get(topic) !== entry) return;
+
+        clearNtpVerifyTimers(entry);
+        entry.ntpVerifyTimers = AUTO_NTP_VERIFY_DELAYS_MS.map((delay) =>
+          setTimeout(() => {
+            if (entriesRef.current.get(topic) !== entry) return;
+            void refreshEnergyRef.current(topic);
+          }, delay),
+        );
+      } catch {
+        // Auto-NTP bersifat best-effort; data perangkat tetap dipakai bila jam valid.
+      } finally {
+        entry.ntpInFlight = false;
+      }
+    },
+    [detectEntry],
+  );
+
+  /** Ambil Status 8 (StatusSNS.Time + ENERGY) agar kWh & jam perangkat selalu sinkron. */
+  const refreshEnergy = useCallback(
+    async (topic: string) => {
+      const entry = entriesRef.current.get(topic);
+      if (!entry) return;
+      try {
+        const response = await entry.device.request('Status', 8, 'StatusSNS', 4000);
+        if (entriesRef.current.get(topic) !== entry) return;
+        const statusSns =
+          response?.StatusSNS && typeof response.StatusSNS === 'object'
+            ? (response.StatusSNS as Record<string, unknown>)
+            : undefined;
+        if (!statusSns) return;
+        const time = typeof statusSns.Time === 'string' ? statusSns.Time : undefined;
+        const energy =
+          statusSns.ENERGY && typeof statusSns.ENERGY === 'object'
+            ? (statusSns.ENERGY as Record<string, unknown>)
+            : undefined;
+        if (!energy && !time) return;
+
+        // STATUS8 membawa ENERGY tanpa broadcast tele/SENSOR; gabungkan ke sensors agar
+        // metrik V/A/W & kWh langsung tampil walau perangkat tidak mengirim telemetry berkala.
+        const previousSensors =
+          entry.device.state.sensors && typeof entry.device.state.sensors === 'object'
+            ? entry.device.state.sensors
+            : {};
+        const previousEnergy =
+          previousSensors.ENERGY && typeof previousSensors.ENERGY === 'object'
+            ? (previousSensors.ENERGY as Record<string, unknown>)
+            : {};
+        // Status 8 yang lebih baru boleh menimpa kWh lama. Nilai live (watt/volt/ampere)
+        // dari telemetry/SENSOR tetap dipertahankan bila sudah ada.
+        const mergedEnergy: Record<string, unknown> = { ...previousEnergy, ...(energy ?? {}) };
+        for (const [key, value] of Object.entries(previousEnergy)) {
+          if (isLiveEnergyField(key)) mergedEnergy[key] = value;
+        }
+        entry.device.state.sensors = {
+          ...previousSensors,
+          ...(time ? { Time: time } : {}),
+          ...(Object.keys(mergedEnergy).length > 0 ? { ENERGY: mergedEnergy } : {}),
+        };
+        setDevices((prev) => ({
+          ...prev,
+          [topic]: {
+            ...snapshot(entry.device, entry.meta),
+            pendingPower: prev[topic]?.pendingPower,
+          },
+        }));
+
+        if (!getDeviceClock(snapshot(entry.device, entry.meta)).valid) {
+          void configureNtpIfNeeded(topic, entry);
+        }
+      } catch {
+        // Sebagian perangkat OpenBeken tidak menjawab Status 8; data tetap dari telemetry.
+      }
+    },
+    [configureNtpIfNeeded],
+  );
+  refreshEnergyRef.current = refreshEnergy;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
@@ -407,20 +502,18 @@ export function useTasmotaDevices() {
       void refreshEnergy(topic);
 
       if (!device.firmware) {
-        device
-          .detect(4000)
-          .then(publish)
-          .catch(() => undefined);
+        void detectEntry(entry).then(() => publish());
       }
 
       return snapshot(device, entry.meta);
     },
-    [settlePendingForTopic, refreshEnergy],
+    [detectEntry, settlePendingForTopic, refreshEnergy],
   );
 
   const detach = useCallback((topic: string) => {
     const entry = entriesRef.current.get(topic);
     if (!entry) return;
+    clearNtpVerifyTimers(entry);
     entry.dispose?.();
     entriesRef.current.delete(topic);
     for (const pending of pendingRef.current.values()) {
