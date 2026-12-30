@@ -10,12 +10,9 @@ React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-mqtt`](../.
 
 ## Demo
 
-<video controls playsinline preload="metadata" poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" width="100%">
-  <source src="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-landscape.webm" type="video/webm" />
-  Your browser does not support inline video. <a href="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-landscape.webm">Open the demo video directly</a>.
-</video>
+<video controls loop muted playsinline poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" src="https://github.com/user-attachments/assets/ef7bc215-54d4-48e7-bf75-3dd23cfcb2ce"></video>
 
-[Open the demo video directly](https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-landscape.webm) (40 s, 1080p WebM).
+40-second walkthrough — [open the WebM directly](../../assets/demo-v2-landscape.webm).
 
 ## Key features
 
