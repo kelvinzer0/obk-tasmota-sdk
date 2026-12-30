@@ -34,7 +34,6 @@ import {
   normalizeCurrencyCode,
 } from '../currency';
 import { Button, Card, Chip, Input, Pill, SettingRow, ToggleSwitch } from '../components/ui';
-import { BrandLogo } from '../components/Logo';
 import { Pager } from '../components/Pager';
 import { EditSheet, SheetInput } from '../components/EditSheet';
 import { PickerSheet } from '../components/PickerSheet';
@@ -522,7 +521,7 @@ export function SettingsScreen({
           <Card style={styles.card}>
             <View style={styles.profileBlock}>
               <View style={styles.iconWrap}>
-                <BrandLogo size={38} />
+                <House size={21} color={colors.text} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.profileLabel}>{t('settings_profile_label')}</Text>

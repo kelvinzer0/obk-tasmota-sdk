@@ -53,7 +53,7 @@ React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-mqtt`](../.
   `lucide-react-native`; there are no emoji in the UI (legacy emoji keys are preserved so old
   scenarios keep working).
 - **Oprek brand logo** — `assets/logo-oprek.svg` is used for the app icon, Android adaptive and
-  monochrome icons, splash screen, web favicon, loading screen, Home header, and Me profile card.
+  monochrome icons, splash screen, and web favicon; the in-app UI keeps its existing icon system.
 
 ## Localization (31 languages) & currency
 

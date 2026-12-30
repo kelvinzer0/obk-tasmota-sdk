@@ -17,7 +17,6 @@ import { DeviceCard } from '../components/DeviceCard';
 import { EmptyHint } from '../components/common';
 import { Button, Card, Chip } from '../components/ui';
 import { SilverGradientText } from '../components/GradientText';
-import { BrandLogo } from '../components/Logo';
 import { SceneGlyph, WeatherGlyph } from '../icons';
 import {
   deviceApparentVA,
@@ -179,7 +178,6 @@ export function HomeScreen({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <BrandLogo size={44} />
         <View style={styles.flex}>
           <Text style={styles.greeting}>{timeGreeting()}</Text>
           <Pressable onPress={onOpenSettings} style={styles.houseRow}>
