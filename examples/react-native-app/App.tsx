@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
-import { House } from 'lucide-react-native';
+import { BrandLogo } from './src/components/Logo';
 import { defaultBrokerUrl, defaultPassword, defaultUsername } from './src/defaults';
 import {
   clearConfigStorage,
@@ -1063,7 +1063,7 @@ function AppShell() {
       <View style={[styles.root, { paddingTop: insets.top }]}>
         {!hydrated ? (
           <View style={styles.loading}>
-            <House size={46} color={colors.silver} strokeWidth={1.6} />
+            <BrandLogo size={76} />
             <ActivityIndicator color={colors.silver} size="large" />
             <Text style={styles.loadingText}>{t('loading_home')}</Text>
           </View>

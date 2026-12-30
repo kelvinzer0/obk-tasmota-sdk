@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../assets/logo-oprek.svg" alt="Oprek logo" width="112" height="112" />
+</p>
+
 # Rumah Pintar — Smart Home React Native (Expo)
 
 A local-first smart home app for **OpenBeken** and **Tasmota** devices, built with
@@ -48,6 +52,8 @@ React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-mqtt`](../.
   accents only for primary buttons, powered-on devices, and total power figures. Icons use
   `lucide-react-native`; there are no emoji in the UI (legacy emoji keys are preserved so old
   scenarios keep working).
+- **Oprek brand logo** — `assets/logo-oprek.svg` is used for the app icon, Android adaptive and
+  monochrome icons, splash screen, web favicon, loading screen, Home header, and Me profile card.
 
 ## Localization (31 languages) & currency
 

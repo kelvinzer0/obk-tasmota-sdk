@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="assets/logo-oprek.svg" alt="Oprek logo" width="144" height="144" />
+</p>
+
 # obk-tasmota-mqtt
 
-![obk-tasmota-mqtt banner](https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/banner.svg)
+![obk-tasmota-mqtt banner](assets/banner.svg)
 
 [![CI](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/language-TypeScript-38bdf8?logo=typescript&logoColor=white)](https://github.com/kelvinzer0/obk-tasmota-sdk/tree/main/src)
