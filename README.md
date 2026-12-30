@@ -14,7 +14,7 @@ TypeScript SDK for controlling **OpenBeken** and **Tasmota** devices over MQTT, 
 
 ## Demo
 
-<video controls loop muted playsinline poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" src="https://github.com/user-attachments/assets/0b61f8b6-8c05-404f-8e2f-36a4d8c65663"></video>
+<video controls loop muted playsinline poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" src="https://github.com/user-attachments/assets/ce135b5a-cbcc-4dc4-8bf5-57b4d45c5746"></video>
 
 40-second walkthrough of the React Native example app in [`examples/react-native-app`](examples/react-native-app) — [open the WebM directly](assets/demo-v2-landscape.webm).
 
