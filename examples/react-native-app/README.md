@@ -10,7 +10,7 @@ React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-mqtt`](../.
 
 ## Demo
 
-<video controls loop muted playsinline poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" src="https://github.com/user-attachments/assets/ef7bc215-54d4-48e7-bf75-3dd23cfcb2ce"></video>
+<video controls loop muted playsinline poster="https://github.com/kelvinzer0/obk-tasmota-sdk/raw/main/assets/demo-v2-poster.jpg" src="https://github.com/user-attachments/assets/0b61f8b6-8c05-404f-8e2f-36a4d8c65663"></video>
 
 40-second walkthrough — [open the WebM directly](../../assets/demo-v2-landscape.webm).
 
