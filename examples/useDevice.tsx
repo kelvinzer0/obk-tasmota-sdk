@@ -1,6 +1,6 @@
 // Contoh React (client side). Broker harus membuka listener WebSocket.
 import { useEffect, useState } from 'react';
-import { TasmotaClient, type Device, type DeviceState } from 'obk-tasmota-mqtt';
+import { TasmotaClient, type Device, type DeviceState } from 'obk-tasmota-sdk';
 
 export function useDevice(url: string, topic: string, username?: string, password?: string) {
   const [device, setDevice] = useState<Device>();

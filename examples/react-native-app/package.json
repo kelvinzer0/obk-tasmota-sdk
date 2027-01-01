@@ -31,7 +31,7 @@
     "expo-status-bar": "~58.0.6",
     "i18n-js": "^4.5.4",
     "lucide-react-native": "^1.96.0",
-    "obk-tasmota-mqtt": "file:../..",
+    "obk-tasmota-sdk": "file:../..",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",

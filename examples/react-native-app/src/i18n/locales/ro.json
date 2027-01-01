@@ -442,7 +442,7 @@
   "settings_energy_title": "Energie și siguranță",
   "settings_export_button": "Salvare / Partajare fișier",
   "settings_export_preparing": "Se pregătește fișierul...",
-  "settings_footer_line1": "obk-tasmota-mqtt • local - prima Smart Home",
+  "settings_footer_line1": "obk-tasmota-sdk • local - prima Smart Home",
   "settings_footer_line2": "TCP direct MQTT în APK (portul 1883) • Căderi cu WebSocket (portul 9001)",
   "settings_general_subtitle": "Afișează limba și moneda tarifului de energie electrică",
   "settings_general_title": "Limbă și monedă",

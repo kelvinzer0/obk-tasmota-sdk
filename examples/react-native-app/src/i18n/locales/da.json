@@ -442,7 +442,7 @@
   "settings_energy_title": "Energi Og Sikkerhed",
   "settings_export_button": "Gem / Del fil",
   "settings_export_preparing": "Forbereder fil...",
-  "settings_footer_line1": "obk-tasmota-mqtt • Lokalt første Smart Hjem",
+  "settings_footer_line1": "obk-tasmota-sdk • Lokalt første Smart Hjem",
   "settings_footer_line2": "Direkte MQTT TCP i APK (port 1883) • WebSocket fallback (port 9001)",
   "settings_general_subtitle": "Visningssprog og eltakstvaluta",
   "settings_general_title": "Sprog & Valuta",

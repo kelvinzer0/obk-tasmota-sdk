@@ -1,4 +1,4 @@
-import type { Firmware } from 'obk-tasmota-mqtt';
+import type { Firmware } from 'obk-tasmota-sdk';
 import { t } from './i18n';
 
 export const ROOMS = [

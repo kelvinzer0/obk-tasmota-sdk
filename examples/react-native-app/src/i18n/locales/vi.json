@@ -442,7 +442,7 @@
   "settings_energy_title": "Năng lượng & An toàn",
   "settings_export_button": "Lưu/Chia sẻ tập tin",
   "settings_export_preparing": "Đang chuẩn bị hồ sơ...",
-  "settings_footer_line1": "obk-tasmota-mqtt • Nhà thông minh đầu tiên tại địa phương",
+  "settings_footer_line1": "obk-tasmota-sdk • Nhà thông minh đầu tiên tại địa phương",
   "settings_footer_line2": "Trực tiếp MQTT TCP trong APK (cổng 1883) • Dự phòng WebSocket (cổng 9001)",
   "settings_general_subtitle": "Ngôn ngữ hiển thị và đơn vị tiền tệ giá điện",
   "settings_general_title": "Ngôn ngữ & Tiền tệ",

@@ -442,7 +442,7 @@
   "settings_energy_title": "Energie en veiligheid",
   "settings_export_button": "Stoor / deel lêer",
   "settings_export_preparing": "Berei tans lêer voor...",
-  "settings_footer_line1": "obk-tasmota-mqtt • plaaslike eerste slimhuis",
+  "settings_footer_line1": "obk-tasmota-sdk • plaaslike eerste slimhuis",
   "settings_footer_line2": "Direkte MQTT TCP in APK (poort 1883) • WebSocket-terugval (poort 9001)",
   "settings_general_subtitle": "Vertoon taal en elektrisiteitstarief geldeenheid",
   "settings_general_title": "Taal en geldeenheid",

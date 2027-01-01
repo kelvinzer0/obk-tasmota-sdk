@@ -442,7 +442,7 @@
   "settings_energy_title": "Energia i bezpieczeństwo",
   "settings_export_button": "Zapisz / Udostępnij plik",
   "settings_export_preparing": "Przygotowywanie pliku...",
-  "settings_footer_line1": "obk-tasmota-mqtt • Inteligentny dom z priorytetem lokalnym",
+  "settings_footer_line1": "obk-tasmota-sdk • Inteligentny dom z priorytetem lokalnym",
   "settings_footer_line2": "Bezpośredni MQTT TCP w APK (port 1883) • rezerwa WebSocket (port 9001)",
   "settings_general_subtitle": "Język wyświetlacza i waluta taryfy za energię elektryczną",
   "settings_general_title": "Język i waluta",

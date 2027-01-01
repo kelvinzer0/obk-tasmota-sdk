@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isCurrencyCode, normalizeCurrencyCode } from './currency';
 import { t } from './i18n';
-import type { Firmware } from 'obk-tasmota-mqtt';
+import type { Firmware } from 'obk-tasmota-sdk';
 import {
   ROOMS,
   defaultConfig,

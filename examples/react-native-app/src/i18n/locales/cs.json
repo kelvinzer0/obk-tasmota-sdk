@@ -442,7 +442,7 @@
   "settings_energy_title": "Energetika a bezpečnost",
   "settings_export_button": "Uložit / Sdílet soubor",
   "settings_export_preparing": "Příprava souboru...",
-  "settings_footer_line1": "obk-tasmota-mqtt • místně první inteligentní domovská stránka",
+  "settings_footer_line1": "obk-tasmota-sdk • místně první inteligentní domovská stránka",
   "settings_footer_line2": "Přímé MQTT TCP v APK (port 1883) • Záloha WebSocket (port 9001)",
   "settings_general_subtitle": "Jazyk zobrazení a měna tarifu elektřiny",
   "settings_general_title": "Jazyk a měna",

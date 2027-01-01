@@ -442,7 +442,7 @@
   "settings_energy_title": "Énergie et sécurité",
   "settings_export_button": "Enregistrer / Partager le fichier",
   "settings_export_preparing": "Préparation du fichier...",
-  "settings_footer_line1": "obk-tasmota-mqtt • première Smart Home locale",
+  "settings_footer_line1": "obk-tasmota-sdk • première Smart Home locale",
   "settings_footer_line2": "Direct MQTT TCP dans APK (port 1883) • WebSocket replback (port 9001)",
   "settings_general_subtitle": "Langue d'affichage et devise du tarif de l'électricité",
   "settings_general_title": "Langue et devise",

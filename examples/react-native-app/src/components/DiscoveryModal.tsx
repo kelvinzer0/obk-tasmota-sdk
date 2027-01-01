@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { DiscoveredDevice } from 'obk-tasmota-mqtt';
+import type { DiscoveredDevice } from 'obk-tasmota-sdk';
 import {
   ChevronRight,
   Cloud,

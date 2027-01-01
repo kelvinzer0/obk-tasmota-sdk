@@ -442,7 +442,7 @@
   "settings_energy_title": "에너지 및 안전",
   "settings_export_button": "파일 저장/공유",
   "settings_export_preparing": "파일 준비 중...",
-  "settings_footer_line1": "obk-tasmota-mqtt • 로컬 우선 스마트 홈",
+  "settings_footer_line1": "obk-tasmota-sdk • 로컬 우선 스마트 홈",
   "settings_footer_line2": "APK의 직접 MQTT TCP(포트 1883) • WebSocket 대체(포트 9001)",
   "settings_general_subtitle": "표시 언어 및 전기 요금 통화",
   "settings_general_title": "언어 및 통화",

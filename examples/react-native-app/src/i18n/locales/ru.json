@@ -442,7 +442,7 @@
   "settings_energy_title": "Энергетика и безопасность",
   "settings_export_button": "Сохранить / поделиться файлом",
   "settings_export_preparing": "Подготовка файла...",
-  "settings_footer_line1": "obk-tasmota-mqtt • первый Smart Home",
+  "settings_footer_line1": "obk-tasmota-sdk • первый Smart Home",
   "settings_footer_line2": "Прямой MQTT TCP в APK (порт 1883) • WebSocket резерв (порт 9001)",
   "settings_general_subtitle": "Язык отображения и валюта тарифа на электроэнергию",
   "settings_general_title": "Язык и валюта",

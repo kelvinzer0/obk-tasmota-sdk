@@ -442,7 +442,7 @@
   "settings_energy_title": "אנרגיה ובטיחות",
   "settings_export_button": "שמור/שתף קובץ",
   "settings_export_preparing": "מכין קובץ...",
-  "settings_footer_line1": "obk-tasmota-mqtt • בית חכם ראשון מקומי",
+  "settings_footer_line1": "obk-tasmota-sdk • בית חכם ראשון מקומי",
   "settings_footer_line2": "ישיר MQTT TCP ב-APK (יציאה 1883) • WebSocket fallback (יציאה 9001)",
   "settings_general_subtitle": "שפת תצוגה ומטבע תעריף חשמל",
   "settings_general_title": "שפה ומטבע",

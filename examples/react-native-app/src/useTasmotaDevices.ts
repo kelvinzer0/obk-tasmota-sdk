@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { TasmotaClient, type Device, type DiscoveredDevice, type Firmware } from 'obk-tasmota-mqtt';
+import { TasmotaClient, type Device, type DiscoveredDevice, type Firmware } from 'obk-tasmota-sdk';
 import { createTcpWebSocketFactory, hasNativeTcp, isTcpUrl, normalizeBrokerUrl, parseBrokerUrl } from './mqttTcp';
 import { defaultNtpServer, defaultNtpTimezoneOffset } from './defaults';
 import { getDeviceClock, isLiveEnergyField } from './metrics';

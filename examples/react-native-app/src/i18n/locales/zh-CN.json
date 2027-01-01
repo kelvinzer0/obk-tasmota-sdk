@@ -442,7 +442,7 @@
   "settings_energy_title": "能源与安全",
   "settings_export_button": "保存 / 共享文件",
   "settings_export_preparing": "正在准备文件...",
-  "settings_footer_line1": "obk-tasmota-mqtt • 本地优先智能家居",
+  "settings_footer_line1": "obk-tasmota-sdk • 本地优先智能家居",
   "settings_footer_line2": "APK 中直接的 MQTT TCP (端口 1883) • WebSocket 回退(端口 9001)",
   "settings_general_subtitle": "显示语言及电费计价货币",
   "settings_general_title": "语言和货币",

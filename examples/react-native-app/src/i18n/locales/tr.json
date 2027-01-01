@@ -442,7 +442,7 @@
   "settings_energy_title": "Enerji ve Güvenlik",
   "settings_export_button": "Dosyayı kaydet / paylaş",
   "settings_export_preparing": "Dosya hazırlanıyor...",
-  "settings_footer_line1": "obk-tasmota-mqtt • yerel öncelikli Akıllı Ev",
+  "settings_footer_line1": "obk-tasmota-sdk • yerel öncelikli Akıllı Ev",
   "settings_footer_line2": "APK'da doğrudan MQTT TCP (bağlantı noktası 1883) • WebSocket geri dönüşü (bağlantı noktası 9001)",
   "settings_general_subtitle": "Ekran dili ve elektrik tarifesi para birimi",
   "settings_general_title": "Dil ve Para Birimi",

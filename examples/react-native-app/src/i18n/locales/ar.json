@@ -442,7 +442,7 @@
   "settings_energy_title": "الطاقة والسلامة",
   "settings_export_button": "حفظ / مشاركة الملف",
   "settings_export_preparing": "جارٍ إعداد الملف...",
-  "settings_footer_line1": "obk-tasmota-mqtt • المحلية - أول منزل ذكي",
+  "settings_footer_line1": "obk-tasmota-sdk • المحلية - أول منزل ذكي",
   "settings_footer_line2": "مباشر MQTT TCP في APK (المنفذ 1883) • مرجع WebSocket (المنفذ 9001)",
   "settings_general_subtitle": "عرض اللغة وعملة تعريفة الكهرباء",
   "settings_general_title": "اللغة والعملة",

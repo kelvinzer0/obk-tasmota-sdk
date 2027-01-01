@@ -5,7 +5,7 @@
 # Rumah Pintar — Smart Home React Native (Expo)
 
 A local-first smart home app for **OpenBeken** and **Tasmota** devices, built with
-React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-mqtt`](../../README.md) SDK.
+React Native (Expo managed + TypeScript) on top of the [`obk-tasmota-sdk`](../../README.md) SDK.
 
 > **Important — this SDK and app require an external MQTT broker.** This repo is not an MQTT broker.
 > Before the app can connect, there must be a running MQTT broker that the devices can reach
@@ -129,7 +129,7 @@ automatically uses the latest catalogs.
 
 ## MQTT connection: direct TCP vs WebSocket
 
-The app uses `mqtt.js` + the `obk-tasmota-mqtt` SDK. In Android builds (APK/development build),
+The app uses `mqtt.js` + the `obk-tasmota-sdk` SDK. In Android builds (APK/development build),
 `mqtt://` and `mqtts://` use a native TCP adapter (`react-native-tcp-socket`) that sends raw MQTT
 bytes directly to the broker port (1883/8883) without requiring a WebSocket listener on the broker.
 The `ws://` / `wss://` protocols remain supported as a fallback.
@@ -207,7 +207,7 @@ npm run typecheck
   npx expo export --platform android --output-dir /tmp/expo-export-app --clear
   ```
 
-The `package.json` entry uses the dependency `"obk-tasmota-mqtt": "file:../.."`, so after changing
+The `package.json` entry uses the dependency `"obk-tasmota-sdk": "file:../.."`, so after changing
 the SDK `src/` run `npm run build` at the root (the app scripts already do this for `typecheck`/start).
 
 ## Onboarding flow & local data

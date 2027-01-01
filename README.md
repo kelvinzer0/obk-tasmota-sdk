@@ -2,9 +2,9 @@
   <img src="assets/logo-oprek.svg" alt="Oprek logo" width="144" height="144" />
 </p>
 
-# obk-tasmota-mqtt
+# obk-tasmota-sdk
 
-![obk-tasmota-mqtt banner](assets/banner.svg)
+![obk-tasmota-sdk banner](assets/banner.svg)
 
 [![CI](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvinzer0/obk-tasmota-sdk/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/language-TypeScript-38bdf8?logo=typescript&logoColor=white)](https://github.com/kelvinzer0/obk-tasmota-sdk/tree/main/src)
@@ -14,7 +14,7 @@
 
 TypeScript SDK for controlling **OpenBeken** and **Tasmota** devices over MQTT, on Node.js (18+) or in the browser.
 
-> **Important — this SDK requires an MQTT broker.** `obk-tasmota-mqtt` is an MQTT *client*, **not a broker**. To use it, you need a running, reachable MQTT broker (e.g. Mosquitto, EMQX, or Aedes) and Tasmota/OpenBeken devices connected to the same broker. Without a broker, `TasmotaClient.connect()` cannot connect and no devices can be controlled.
+> **Important — this SDK requires an MQTT broker.** `obk-tasmota-sdk` is an MQTT *client*, **not a broker**. To use it, you need a running, reachable MQTT broker (e.g. Mosquitto, EMQX, or Aedes) and Tasmota/OpenBeken devices connected to the same broker. Without a broker, `TasmotaClient.connect()` cannot connect and no devices can be controlled.
 
 ## Demo
 

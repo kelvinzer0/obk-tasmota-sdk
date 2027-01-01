@@ -442,7 +442,7 @@
   "settings_energy_title": "エネルギー & 安全",
   "settings_export_button": "ファイルの保存 / 共有",
   "settings_export_preparing": "ファイルを準備しています…",
-  "settings_footer_line1": "obk-tasmota-mqtt • ローカルファーストスマートホーム",
+  "settings_footer_line1": "obk-tasmota-sdk • ローカルファーストスマートホーム",
   "settings_footer_line2": "APK 内の直接MQTT TCP (port 1883) • WebSocket フォールバック(port 9001)",
   "settings_general_subtitle": "表示言語と電気料金の通貨",
   "settings_general_title": "言語と通貨",

@@ -442,7 +442,7 @@
   "settings_energy_title": "Ενέργεια & Ασφάλεια",
   "settings_export_button": "Αποθήκευση / Κοινή χρήση αρχείου",
   "settings_export_preparing": "Προετοιμασία αρχείου...",
-  "settings_footer_line1": "obk-tasmota-mqtt • τοπικός-πρώτο Smart Home",
+  "settings_footer_line1": "obk-tasmota-sdk • τοπικός-πρώτο Smart Home",
   "settings_footer_line2": "Άμεση MQTT TCP στο APK (λιμάνι 1883) • WebSocket fallback (λιμάνι 9001)",
   "settings_general_subtitle": "Εμφάνιση γλώσσας και νομίσματος τιμολογίων ηλεκτρικής ενέργειας",
   "settings_general_title": "Γλώσσα & Νόμισμα",

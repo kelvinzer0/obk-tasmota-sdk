@@ -442,7 +442,7 @@
   "settings_energy_title": "Energia és biztonság",
   "settings_export_button": "Fájl mentése / megosztása",
   "settings_export_preparing": "Fájl előkészítése...",
-  "settings_footer_line1": "obk-tasmota-mqtt • helyileg első intelligens otthon",
+  "settings_footer_line1": "obk-tasmota-sdk • helyileg első intelligens otthon",
   "settings_footer_line2": "Közvetlen MQTT TCP az APK-ban (1883-as port) • WebSocket tartalék (9001-es port)",
   "settings_general_subtitle": "A kijelző nyelve és a villamosenergia-tarifa pénzneme",
   "settings_general_title": "Nyelv és pénznem",

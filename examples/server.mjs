@@ -1,4 +1,4 @@
-import { TasmotaClient } from 'obk-tasmota-mqtt';
+import { TasmotaClient } from 'obk-tasmota-sdk';
 
 const client = await TasmotaClient.connect(process.env.MQTT_URL ?? 'mqtt://localhost:1883', {
   username: process.env.MQTT_USER,

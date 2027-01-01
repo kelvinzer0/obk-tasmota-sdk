@@ -1,7 +1,15 @@
 {
-  "name": "obk-tasmota-mqtt",
+  "name": "obk-tasmota-sdk",
   "version": "0.2.0",
   "description": "Client SDK TypeScript untuk mengontrol OpenBeken & Tasmota via MQTT (Node.js 18+ & browser). Membutuhkan broker MQTT, bukan broker.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelvinzer0/obk-tasmota-sdk.git"
+  },
+  "homepage": "https://github.com/kelvinzer0/obk-tasmota-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/kelvinzer0/obk-tasmota-sdk/issues"
+  },
   "keywords": [
     "mqtt",
     "tasmota",

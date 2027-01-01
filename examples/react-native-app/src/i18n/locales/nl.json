@@ -442,7 +442,7 @@
   "settings_energy_title": "Energie & Veiligheid",
   "settings_export_button": "Opslaan / delen bestand",
   "settings_export_preparing": "Bestand voorbereiden...",
-  "settings_footer_line1": "obk-tasmota-mqtt • Lokaal-eerste Slimme Home",
+  "settings_footer_line1": "obk-tasmota-sdk • Lokaal-eerste Slimme Home",
   "settings_footer_line2": "Directe MQTT TCP in APK (poort 1883) • WebSocket terugval (poort 9001)",
   "settings_general_subtitle": "Weergavetaal en valuta van het elektriciteitstarief",
   "settings_general_title": "Taal en valuta",

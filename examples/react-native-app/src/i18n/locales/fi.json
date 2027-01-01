@@ -442,7 +442,7 @@
   "settings_energy_title": "Energia Ja Turvallisuus",
   "settings_export_button": "Tallenna / Jaa tiedosto",
   "settings_export_preparing": "Valmistellaan tiedostoa...",
-  "settings_footer_line1": "obk-tasmota-mqtt • paikallinen-ensimmäinen Smart Home",
+  "settings_footer_line1": "obk-tasmota-sdk • paikallinen-ensimmäinen Smart Home",
   "settings_footer_line2": "Suora MQTT TCP APK (portti 1883) • WebSocket fallback (portti 9001)",
   "settings_general_subtitle": "Näyttökieli ja sähkötariffin valuutta",
   "settings_general_title": "Kieli ja valuutta",

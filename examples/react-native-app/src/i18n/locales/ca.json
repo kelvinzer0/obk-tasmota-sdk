@@ -442,7 +442,7 @@
   "settings_energy_title": "Energia i seguretat",
   "settings_export_button": "Desa/Comparteix el fitxer",
   "settings_export_preparing": "S'està preparant el fitxer...",
-  "settings_footer_line1": "obk-tasmota-mqtt • local-primer Smart Home",
+  "settings_footer_line1": "obk-tasmota-sdk • local-primer Smart Home",
   "settings_footer_line2": "MQTT TCP directe a l'APK (port 1883) • WebSocket alternativa (port 9001)",
   "settings_general_subtitle": "Mostra l'idioma i la moneda de la tarifa elèctrica",
   "settings_general_title": "Idioma i moneda",
