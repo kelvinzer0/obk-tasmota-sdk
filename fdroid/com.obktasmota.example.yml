@@ -21,8 +21,7 @@ Builds:
     subdir: examples/react-native-app/android/app
     sudo:
       - sysctl fs.inotify.max_user_watches=524288
-      - echo "deb https://deb.debian.org/debian forky main" > 
-        /etc/apt/sources.list.d/forky.list
+      - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
       - apt-get update
       - apt-get install -y -t forky nodejs npm
     init:
@@ -36,27 +35,22 @@ Builds:
     output: build/outputs/apk/release/app-armeabi-v7a-release-unsigned.apk
     prebuild:
       - cd ../..
-      - find node_modules modules -type f \( -name '*.gradle' -o -name 
-        '*.gradle.kts' -o -name '*.kt' \) -exec sed -i -e 
-        's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' -e 
-        's/jvmToolchain(17)/jvmToolchain(21)/g' -e 
-        's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' -e 
-        's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
-        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 
-        's/safeExtGet("javaVersion", 17)/safeExtGet("javaVersion", 21)/g' -e 
-        's/jvmTarget = "${javaVersion}"/jvmTarget = "21"/g' {} +
+      - find node_modules modules -type f \( -name '*.gradle' -o -name '*.gradle.kts'
+        -o -name '*.kt' \) -exec sed -i -e 's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g'
+        -e 's/jvmToolchain(17)/jvmToolchain(21)/g' -e 's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g'
+        -e 's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
+        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 's/safeExtGet("javaVersion",
+        17)/safeExtGet("javaVersion", 21)/g' -e 's/jvmTarget = "${javaVersion}"/jvmTarget
+        = "21"/g' {} +
       - npx expo prebuild --platform android --no-install
-      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 
-        'build-tools;37.0.0' 'cmake;3.22.1'
+      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 'build-tools;37.0.0'
+        'cmake;3.22.1'
       - sed -i -e '/signingConfig /d' android/app/build.gradle
-      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' 
-        android/app/build.gradle
-      - sed -i 's/^android {$/android {\n    splits { abi { enable true; 
-        reset(); include "armeabi-v7a"; universalApk false } }/' 
-        android/app/build.gradle
-      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g 
-        -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8/' 
-        android/gradle.properties
+      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' android/app/build.gradle
+      - sed -i 's/^android {$/android {\n    splits { abi { enable true; reset();
+        include "armeabi-v7a"; universalApk false } }/' android/app/build.gradle
+      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=2g
+        -Dfile.encoding=UTF-8/' android/gradle.properties
       - sed -i 
         's/android.enablePngCrunchInReleaseBuilds=true/android.enablePngCrunchInReleaseBuilds=false/'
         android/gradle.properties
@@ -79,8 +73,7 @@ Builds:
     subdir: examples/react-native-app/android/app
     sudo:
       - sysctl fs.inotify.max_user_watches=524288
-      - echo "deb https://deb.debian.org/debian forky main" > 
-        /etc/apt/sources.list.d/forky.list
+      - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
       - apt-get update
       - apt-get install -y -t forky nodejs npm
     init:
@@ -94,27 +87,22 @@ Builds:
     output: build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
     prebuild:
       - cd ../..
-      - find node_modules modules -type f \( -name '*.gradle' -o -name 
-        '*.gradle.kts' -o -name '*.kt' \) -exec sed -i -e 
-        's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' -e 
-        's/jvmToolchain(17)/jvmToolchain(21)/g' -e 
-        's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' -e 
-        's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
-        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 
-        's/safeExtGet("javaVersion", 17)/safeExtGet("javaVersion", 21)/g' -e 
-        's/jvmTarget = "${javaVersion}"/jvmTarget = "21"/g' {} +
+      - find node_modules modules -type f \( -name '*.gradle' -o -name '*.gradle.kts'
+        -o -name '*.kt' \) -exec sed -i -e 's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g'
+        -e 's/jvmToolchain(17)/jvmToolchain(21)/g' -e 's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g'
+        -e 's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
+        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 's/safeExtGet("javaVersion",
+        17)/safeExtGet("javaVersion", 21)/g' -e 's/jvmTarget = "${javaVersion}"/jvmTarget
+        = "21"/g' {} +
       - npx expo prebuild --platform android --no-install
-      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 
-        'build-tools;37.0.0' 'cmake;3.22.1'
+      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 'build-tools;37.0.0'
+        'cmake;3.22.1'
       - sed -i -e '/signingConfig /d' android/app/build.gradle
-      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' 
-        android/app/build.gradle
-      - sed -i 's/^android {$/android {\n    splits { abi { enable true; 
-        reset(); include "arm64-v8a"; universalApk false } }/' 
-        android/app/build.gradle
-      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g 
-        -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8/' 
-        android/gradle.properties
+      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' android/app/build.gradle
+      - sed -i 's/^android {$/android {\n    splits { abi { enable true; reset();
+        include "arm64-v8a"; universalApk false } }/' android/app/build.gradle
+      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=2g
+        -Dfile.encoding=UTF-8/' android/gradle.properties
       - sed -i 
         's/android.enablePngCrunchInReleaseBuilds=true/android.enablePngCrunchInReleaseBuilds=false/'
         android/gradle.properties
