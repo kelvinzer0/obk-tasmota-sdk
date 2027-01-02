@@ -1,36 +1,27 @@
-import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import { t } from './i18n';
+import { PermissionsAndroid, Platform } from 'react-native';
+import LocalNotifications from '../modules/local-notifications';
 
 let configured = false;
 
+/**
+ * Local notifications are delivered by a small FOSS Android module built on
+ * NotificationManager/NotificationChannel, with no Firebase or Google Play Services.
+ * The channel itself is created lazily by the native module on first delivery.
+ */
 export function configureNotifications() {
   if (configured) return;
   configured = true;
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
-  if (Platform.OS === 'android') {
-    void Notifications.setNotificationChannelAsync('smart-home', {
-      name: t('app_name'),
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
-      vibrationPattern: [0, 250, 250, 250],
-    });
-  }
 }
 
 export async function ensureNotificationPermission(): Promise<boolean> {
   configureNotifications();
+  if (Platform.OS !== 'android') return false;
   try {
-    let permission = await Notifications.getPermissionsAsync();
-    if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
-    return Boolean(permission.granted);
+    if (typeof Platform.Version !== 'number' || Platform.Version < 33) return true;
+    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (await PermissionsAndroid.check(permission)) return true;
+    const result = await PermissionsAndroid.request(permission);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
   } catch {
     return false;
   }
@@ -38,12 +29,9 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 
 export async function sendLocalNotification(title: string, body: string): Promise<boolean> {
   const allowed = await ensureNotificationPermission();
-  if (!allowed) return false;
+  if (!allowed || !LocalNotifications) return false;
   try {
-    await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: 'default' },
-      trigger: { channelId: 'smart-home' },
-    });
+    await LocalNotifications.notify(title, body);
     return true;
   } catch {
     return false;

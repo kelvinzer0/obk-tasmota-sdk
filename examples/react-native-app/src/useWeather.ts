@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
-import * as Location from 'expo-location';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import GetLocation from 'react-native-get-location';
 import { t } from './i18n';
 import {
   fallbackWeatherSummary,
@@ -12,6 +12,12 @@ import {
 const WEATHER_REFRESH_MS = 15 * 60 * 1000;
 const LOCATION_TIMEOUT_MS = 8_000;
 const LAST_LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
+
+interface CachedCoordinates {
+  latitude: number;
+  longitude: number;
+  at: number;
+}
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -29,15 +35,30 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+async function ensureLocationPermission(requestPermission: boolean): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    const permission = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+    if (await PermissionsAndroid.check(permission)) return true;
+    if (!requestPermission) return false;
+    const result = await PermissionsAndroid.request(permission);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Cuaca terkini berdasarkan koordinat pengguna.
- * Meminta izin lokasi foreground sekali, memakai lokasi terakhir bila masih segar,
- * lalu mengambil cuaca Open-Meteo dan memperbaruinya berkala / saat app aktif kembali.
+ * Memakai LocationManager native (tanpa Google Play Services), meminta izin lokasi
+ * foreground saat dibutuhkan, lalu mengambil cuaca Open-Meteo dan memperbaruinya
+ * berkala / saat app aktif kembali.
  */
 export function useWeather(enabled = true): WeatherSummary {
   const [weather, setWeather] = useState<WeatherSummary>(() => loadingWeatherSummary());
   const inFlightRef = useRef(false);
   const lastSuccessAtRef = useRef(0);
+  const lastCoordinatesRef = useRef<CachedCoordinates | null>(null);
   const generationRef = useRef(0);
   const requestRef = useRef(0);
 
@@ -50,11 +71,7 @@ export function useWeather(enabled = true): WeatherSummary {
     const requestId = ++requestRef.current;
     const generation = generationRef.current;
     try {
-      let permission = await Location.getForegroundPermissionsAsync();
-      if (!permission.granted && requestPermission && permission.canAskAgain) {
-        permission = await Location.requestForegroundPermissionsAsync();
-      }
-      if (!permission.granted) {
+      if (!(await ensureLocationPermission(requestPermission))) {
         if (requestId === requestRef.current && generation === generationRef.current) {
           setWeather((previous) =>
             previous.source === 'open-meteo' ? previous : fallbackWeatherSummary(previous.tempC),
@@ -63,20 +80,23 @@ export function useWeather(enabled = true): WeatherSummary {
         return;
       }
 
-      let coordinates = (
-        await Location.getLastKnownPositionAsync({
-          maxAge: LAST_LOCATION_MAX_AGE_MS,
-          requiredAccuracy: 5_000,
-        }).catch(() => null)
-      )?.coords;
-      if (!coordinates) {
+      let coordinates = lastCoordinatesRef.current;
+      if (!coordinates || Date.now() - coordinates.at > LAST_LOCATION_MAX_AGE_MS) {
         const position = await withTimeout(
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          LOCATION_TIMEOUT_MS,
+          GetLocation.getCurrentPosition({
+            enableHighAccuracy: false,
+            timeout: LOCATION_TIMEOUT_MS,
+          }),
+          LOCATION_TIMEOUT_MS + 1_000,
         );
-        coordinates = position.coords;
+        coordinates = {
+          latitude: position.latitude,
+          longitude: position.longitude,
+          at: Date.now(),
+        };
+        lastCoordinatesRef.current = coordinates;
       }
-      if (!coordinates || requestId !== requestRef.current || generation !== generationRef.current) {
+      if (requestId !== requestRef.current || generation !== generationRef.current) {
         return;
       }
 

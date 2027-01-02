@@ -1,0 +1,15 @@
+Rumah Pintar is a local-first smart home app for OpenBeken and Tasmota devices. It talks to your devices through your own MQTT broker, so there is no vendor cloud, account, Google Play Services, Firebase or ML Kit dependency.
+
+Features:
+- Local-first onboarding: discover MQTT brokers and Tasmota/OpenBeken devices on your Wi-Fi network, or configure a broker manually.
+- Home dashboard with rooms, live device status, quick toggles and total active power.
+- Device monitoring with voltage, current, power, daily/weekly energy charts and electricity cost estimates.
+- Device timers, schedules and advanced settings such as power-on state and calibration.
+- Automation with scenes, routine schedules, timers and If-Then rules.
+- Weather estimate from Open-Meteo (optional approximate location permission).
+- Local notifications for automation and timer events.
+- Share access by QR code and back up/restore configuration as JSON or QR code.
+- 31 interface languages and ISO 4217 currency formatting.
+
+Requirements:
+You need a running MQTT broker (for example Mosquitto, EMQX or Aedes) and OpenBeken or Tasmota devices connected to it. The app is not an MQTT broker. No account or internet connection is required for local device control.

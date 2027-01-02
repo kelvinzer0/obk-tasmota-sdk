@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { File } from 'expo-file-system';
 import { colors, radii, spacing } from '../theme';
 import { Button } from './ui';
 import { FullScreenModal } from './common';
 import { t } from '../i18n';
+import { decodeQrFromBase64Jpeg } from '../qrDecode';
 
 export function QrScannerModal({
   visible,
@@ -16,13 +18,19 @@ export function QrScannerModal({
   onScanned: (data: string) => void;
 }) {
   const [permission, requestPermission] = useCameraPermissions();
+  const [cameraReady, setCameraReady] = useState(false);
+  const cameraRef = useRef<CameraView | null>(null);
   const handledRef = useRef(false);
   const requestedRef = useRef(false);
+  const busyRef = useRef(false);
+  const onScannedRef = useRef(onScanned);
+  onScannedRef.current = onScanned;
 
   useEffect(() => {
     if (!visible) {
       handledRef.current = false;
       requestedRef.current = false;
+      setCameraReady(false);
       return;
     }
     if (permission && !permission.granted && permission.canAskAgain && !requestedRef.current) {
@@ -30,6 +38,63 @@ export function QrScannerModal({
       void requestPermission();
     }
   }, [visible, permission, requestPermission]);
+
+  useEffect(() => {
+    if (!visible || !permission?.granted || !cameraReady) return;
+    let cancelled = false;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+
+    function schedule() {
+      if (cancelled || handledRef.current) return;
+      timeout = setTimeout(() => void scan(), 400);
+    }
+
+    async function scan() {
+      if (cancelled || handledRef.current) return;
+      const camera = cameraRef.current;
+      if (!camera || busyRef.current) {
+        schedule();
+        return;
+      }
+      busyRef.current = true;
+      let photoUri: string | undefined;
+      try {
+        const photo = await camera.takePictureAsync({
+          base64: true,
+          quality: 0.6,
+          exif: false,
+          shutterSound: false,
+        });
+        photoUri = photo.uri;
+        if (!cancelled && !handledRef.current && photo.base64) {
+          const data = decodeQrFromBase64Jpeg(photo.base64);
+          if (data) {
+            handledRef.current = true;
+            onScannedRef.current(data);
+            return;
+          }
+        }
+      } catch {
+        // Keep trying while the camera warms up or the frame is temporarily unavailable.
+      } finally {
+        busyRef.current = false;
+        if (photoUri) {
+          try {
+            new File(photoUri).delete();
+          } catch {
+            // Cache cleanup is best effort.
+          }
+        }
+      }
+      schedule();
+    }
+
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timeout) clearTimeout(timeout);
+    };
+  }, [visible, permission?.granted, cameraReady]);
 
   return (
     <FullScreenModal
@@ -66,22 +131,23 @@ export function QrScannerModal({
       ) : (
         <View style={styles.cameraWrap}>
           <CameraView
+            ref={cameraRef}
             style={StyleSheet.absoluteFill}
             facing="back"
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={
-              handledRef.current
-                ? undefined
-                : ({ data }) => {
-                    if (handledRef.current) return;
-                    handledRef.current = true;
-                    onScanned(data);
-                  }
-            }
+            pictureSize="640x480"
+            animateShutter={false}
+            onCameraReady={() => setCameraReady(true)}
           />
           <View pointerEvents="none" style={styles.overlay}>
             <View style={styles.frame} />
-            <Text style={styles.overlayText}>{t('qr_camera_overlay')}</Text>
+            {cameraReady ? (
+              <Text style={styles.overlayText}>{t('qr_camera_overlay')}</Text>
+            ) : (
+              <View style={styles.preparingRow}>
+                <ActivityIndicator color={colors.silver} />
+                <Text style={styles.overlayText}>{t('qr_camera_preparing')}</Text>
+              </View>
+            )}
           </View>
         </View>
       )}
@@ -108,6 +174,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.lg,
+  },
+  preparingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   frame: {
     width: 240,

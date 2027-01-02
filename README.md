@@ -22,6 +22,25 @@ TypeScript SDK for controlling **OpenBeken** and **Tasmota** devices over MQTT, 
 
 40-second walkthrough of the React Native example app in [`examples/react-native-app`](examples/react-native-app) — [open the WebM directly](assets/demo-v2-landscape.webm).
 
+## F-Droid
+
+The React Native example app **Rumah Pintar** (`com.obktasmota.example`) is prepared for the F-Droid
+main repository with a 100% FOSS dependency graph and no Google Play Services, Firebase, ML Kit, or
+proprietary tracking:
+
+- Upstream Fastlane metadata: [`fastlane/metadata/android/en-US`](fastlane/metadata/android/en-US)
+  (title, descriptions, changelogs, 512×512 icon, 13 phone screenshots at 1080×2340).
+- F-Droid build recipe draft: [`fdroid/com.obktasmota.example.yml`](fdroid/com.obktasmota.example.yml)
+  (ABI splits for `armeabi-v7a`/`arm64-v8a`, versionCodes `11`/`12`, builds Expo modules from patched
+  source, Java 21 toolchain, Node 22+).
+- Location uses `react-native-get-location`; local notifications use the bundled
+  `modules/local-notifications` Expo module; QR scanning uses `expo-camera` preview/photo capture
+  with pure-JS `jsqr` decoding after the ML Kit patch in `patches/expo-camera+58.0.15.patch`.
+- Run `npm run check:fdroid` in `examples/react-native-app` for the compliance check.
+
+See the [React Native app README](examples/react-native-app/README.md#foss--f-droid-architecture) for
+architecture, build steps, and submission instructions.
+
 ## MQTT broker prerequisites
 
 - **Node.js**: use a TCP/TLS broker, e.g. `mqtt://192.168.1.10:1883` or `mqtts://...`.

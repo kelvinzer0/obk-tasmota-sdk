@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/android-apk.yml'
       - 'examples/react-native-app/**'
+      - 'fastlane/**'
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
@@ -16,6 +17,7 @@ on:
     paths:
       - '.github/workflows/android-apk.yml'
       - 'examples/react-native-app/**'
+      - 'fastlane/**'
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
@@ -39,7 +41,7 @@ jobs:
       # SDK khusus di workspace supaya seluruh isinya milik runner dan aman di-cache.
       ANDROID_HOME: ${{ github.workspace }}/.android-sdk
       ANDROID_SDK_ROOT: ${{ github.workspace }}/.android-sdk
-      ANDROID_SDK_PACKAGES: 'platform-tools platforms;android-36 platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006'
+      ANDROID_SDK_PACKAGES: 'platform-tools platforms;android-36 platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1'
     defaults:
       run:
         working-directory: examples/react-native-app
@@ -71,9 +73,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.ANDROID_HOME }}
-          key: android-sdk-${{ runner.os }}-v2-cmdline22-api36-api37.0-bt37.0.0-ndk27.1.12297006
+          key: android-sdk-${{ runner.os }}-v3-cmdline22-api36-api37.0-bt37.0.0-ndk27.1.12297006-cmake3.22.1
           restore-keys: |
-            android-sdk-${{ runner.os }}-v2-
+            android-sdk-${{ runner.os }}-v3-
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -90,11 +92,17 @@ jobs:
       - name: Install example app dependencies
         run: npm ci
 
+      - name: F-Droid compliance check
+        run: npm run check:fdroid
+
       - name: Typecheck example app
         run: npm run typecheck
 
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
+
+      - name: Configure release signing
+        run: node scripts/configure-release-signing.mjs
 
       - name: Generate release keystore if not provided as secret
         working-directory: examples/react-native-app/android/app
@@ -120,7 +128,7 @@ jobs:
       - name: Build release APK
         working-directory: examples/react-native-app/android
         env:
-          keystoreFile: 'examples/react-native-app/android/app/release.keystore'
+          keystoreFile: 'release.keystore'
           keyAlias: 'obk-tasmota-example'
           storePassword: 'obk-tasmota'
           keyPassword: 'obk-tasmota'
@@ -129,7 +137,7 @@ jobs:
             --build-cache \
             --no-daemon \
             --stacktrace \
-            -P keystoreFile='examples/react-native-app/android/app/release.keystore' \
+            -P keystoreFile='release.keystore' \
             -P keyAlias='obk-tasmota-example' \
             -P storePassword='obk-tasmota' \
             -P keyPassword='obk-tasmota'

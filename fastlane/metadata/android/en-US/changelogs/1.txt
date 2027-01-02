@@ -1,0 +1,8 @@
+First release of Rumah Pintar.
+
+- Local-first MQTT onboarding for OpenBeken and Tasmota
+- Home dashboard, rooms, power monitoring and quick toggles
+- Timers, schedules, scenes, automation and If-Then rules
+- Weather estimate, local notifications, QR sharing and backup/restore
+- 31 languages and ISO 4217 currencies
+- Fully FOSS build without Google Play Services, Firebase, ML Kit or proprietary tracking

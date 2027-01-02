@@ -15,18 +15,22 @@
           "NSAllowsLocalNetworking": true
         },
         "NSCameraUsageDescription": "Rumah Pintar memakai kamera untuk memindai QR backup rumah.",
+        "NSLocationWhenInUseUsageDescription": "Rumah Pintar memakai lokasi Anda untuk memperkirakan cuaca di sekitar rumah.",
         "NSUserNotificationsUsageDescription": "Rumah Pintar mengirim notifikasi saat otomasi atau timer selesai."
       }
     },
     "android": {
       "package": "com.obktasmota.example",
+      "versionCode": 1,
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
         "ACCESS_WIFI_STATE",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#08090b",
@@ -46,14 +50,8 @@
         "expo-camera",
         {
           "cameraPermission": "Izinkan Rumah Pintar memindai QR backup.",
-          "recordAudioAndroid": false
-        }
-      ],
-      "expo-notifications",
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Izinkan Rumah Pintar mengakses lokasi untuk perkiraan cuaca di sekitar Anda."
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ],
       "expo-localization",

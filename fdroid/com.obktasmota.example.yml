@@ -1,0 +1,141 @@
+Categories:
+  - Connectivity
+  - System
+License: GPL-3.0-only
+AuthorName: Kelvin Yuli Andrian
+AuthorEmail: kelvinzer0@users.noreply.github.com
+SourceCode: https://github.com/kelvinzer0/obk-tasmota-sdk
+IssueTracker: https://github.com/kelvinzer0/obk-tasmota-sdk/issues
+Changelog: https://github.com/kelvinzer0/obk-tasmota-sdk/releases
+
+AutoName: Rumah Pintar
+
+RepoType: git
+Repo: https://github.com/kelvinzer0/obk-tasmota-sdk.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 11
+    commit: __COMMIT_SHA__
+    timeout: 10800
+    subdir: examples/react-native-app/android/app
+    sudo:
+      - sysctl fs.inotify.max_user_watches=524288
+      - echo "deb https://deb.debian.org/debian forky main" > 
+        /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky nodejs npm
+    init:
+      - cd ../../../..
+      - npm ci --no-audit --no-fund
+      - npm run build
+      - cd examples/react-native-app
+      - npm ci --no-audit --no-fund
+    gradle:
+      - yes
+    output: build/outputs/apk/release/app-armeabi-v7a-release-unsigned.apk
+    prebuild:
+      - cd ../..
+      - find node_modules modules -type f \( -name '*.gradle' -o -name 
+        '*.gradle.kts' -o -name '*.kt' \) -exec sed -i -e 
+        's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' -e 
+        's/jvmToolchain(17)/jvmToolchain(21)/g' -e 
+        's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' -e 
+        's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
+        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 
+        's/safeExtGet("javaVersion", 17)/safeExtGet("javaVersion", 21)/g' -e 
+        's/jvmTarget = "${javaVersion}"/jvmTarget = "21"/g' {} +
+      - npx expo prebuild --platform android --no-install
+      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 
+        'build-tools;37.0.0' 'cmake;3.22.1'
+      - sed -i -e '/signingConfig /d' android/app/build.gradle
+      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' 
+        android/app/build.gradle
+      - sed -i 's/^android {$/android {\n    splits { abi { enable true; 
+        reset(); include "armeabi-v7a"; universalApk false } }/' 
+        android/app/build.gradle
+      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g 
+        -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8/' 
+        android/gradle.properties
+      - sed -i 
+        's/android.enablePngCrunchInReleaseBuilds=true/android.enablePngCrunchInReleaseBuilds=false/'
+        android/gradle.properties
+      - echo 'org.gradle.caching=true' >> android/gradle.properties
+    scanignore:
+      - examples/react-native-app/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
+      - examples/react-native-app/node_modules/expo-modules-core/android/ExpoModulesCorePlugin.gradle
+      - examples/react-native-app/node_modules/react-native-safe-area-context/android/build.gradle
+      - examples/react-native-app/node_modules/react-native-svg/android/build.gradle
+      - examples/react-native-app/node_modules/@react-native-async-storage/async-storage/android/build.gradle
+    scandelete:
+      - node_modules
+      - examples/react-native-app/node_modules
+    ndk: 27.1.12297006
+
+  - versionName: 1.0.0
+    versionCode: 12
+    commit: __COMMIT_SHA__
+    timeout: 10800
+    subdir: examples/react-native-app/android/app
+    sudo:
+      - sysctl fs.inotify.max_user_watches=524288
+      - echo "deb https://deb.debian.org/debian forky main" > 
+        /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky nodejs npm
+    init:
+      - cd ../../../..
+      - npm ci --no-audit --no-fund
+      - npm run build
+      - cd examples/react-native-app
+      - npm ci --no-audit --no-fund
+    gradle:
+      - yes
+    output: build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
+    prebuild:
+      - cd ../..
+      - find node_modules modules -type f \( -name '*.gradle' -o -name 
+        '*.gradle.kts' -o -name '*.kt' \) -exec sed -i -e 
+        's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' -e 
+        's/jvmToolchain(17)/jvmToolchain(21)/g' -e 
+        's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' -e 
+        's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' -e 's/jvmTarget = "17"/jvmTarget
+        = "21"/g' -e "s/jvmTarget = '17'/jvmTarget = '21'/g" -e 
+        's/safeExtGet("javaVersion", 17)/safeExtGet("javaVersion", 21)/g' -e 
+        's/jvmTarget = "${javaVersion}"/jvmTarget = "21"/g' {} +
+      - npx expo prebuild --platform android --no-install
+      - sdkmanager 'platforms;android-36' 'platforms;android-37.0' 
+        'build-tools;37.0.0' 'cmake;3.22.1'
+      - sed -i -e '/signingConfig /d' android/app/build.gradle
+      - sed -i 's/versionCode .*/versionCode $$VERCODE$$/' 
+        android/app/build.gradle
+      - sed -i 's/^android {$/android {\n    splits { abi { enable true; 
+        reset(); include "arm64-v8a"; universalApk false } }/' 
+        android/app/build.gradle
+      - sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g 
+        -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8/' 
+        android/gradle.properties
+      - sed -i 
+        's/android.enablePngCrunchInReleaseBuilds=true/android.enablePngCrunchInReleaseBuilds=false/'
+        android/gradle.properties
+      - echo 'org.gradle.caching=true' >> android/gradle.properties
+    scanignore:
+      - examples/react-native-app/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
+      - examples/react-native-app/node_modules/expo-modules-core/android/ExpoModulesCorePlugin.gradle
+      - examples/react-native-app/node_modules/react-native-safe-area-context/android/build.gradle
+      - examples/react-native-app/node_modules/react-native-svg/android/build.gradle
+      - examples/react-native-app/node_modules/@react-native-async-storage/async-storage/android/build.gradle
+    scandelete:
+      - node_modules
+      - examples/react-native-app/node_modules
+    ndk: 27.1.12297006
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+VercodeOperation:
+  - 10 * %c + 1
+  - 10 * %c + 2
+UpdateCheckData: 
+  examples/react-native-app/app.json|"versionCode":\s*(\d+)|.|"version":\s*"([^"]+)"
+CurrentVersion: 1.0.0
+CurrentVersionCode: 12

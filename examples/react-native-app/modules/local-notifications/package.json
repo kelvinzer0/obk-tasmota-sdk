@@ -1,0 +1,8 @@
+{
+  "name": "local-notifications",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Android notifications for Rumah Pintar without Google Play Services or Firebase.",
+  "main": "index.ts",
+  "license": "GPL-3.0-only"
+}
